@@ -1,0 +1,54 @@
+//go:build !tinygo && !js
+
+package colorful
+
+import (
+	"database/sql/driver"
+	"reflect"
+	"testing"
+)
+
+// TestHexColorSQL covers the database/sql integration, so it carries the same
+// build constraint as the code it tests.
+func TestHexColorSQL(t *testing.T) {
+	for _, tc := range []struct {
+		hc HexColor
+		s  string
+	}{
+		{HexColor{R: 0, G: 0, B: 0}, "#000000"},
+		{HexColor{R: 1, G: 0, B: 0}, "#ff0000"},
+		{HexColor{R: 0, G: 1, B: 0}, "#00ff00"},
+		{HexColor{R: 0, G: 0, B: 1}, "#0000ff"},
+		{HexColor{R: 1, G: 1, B: 1}, "#ffffff"},
+	} {
+		var gotHC HexColor
+		if err := gotHC.Scan(tc.s); err != nil {
+			t.Errorf("_.Scan(%q) == %v, want <nil>", tc.s, err)
+		}
+		if !reflect.DeepEqual(gotHC, tc.hc) {
+			t.Errorf("_.Scan(%q) wrote %v, want %v", tc.s, gotHC, tc.hc)
+		}
+		if gotValue, err := tc.hc.Value(); err != nil || !reflect.DeepEqual(gotValue, tc.s) {
+			t.Errorf("%v.Value() == %v, %v, want %v, <nil>", tc.hc, gotValue, err, tc.s)
+		}
+	}
+}
+
+func TestHexColorScanBytes(t *testing.T) {
+	var color HexColor
+	if err := color.Scan([]byte("#ff0000")); err != nil {
+		t.Fatal(err)
+	}
+	if got := color.String(); got != "#ff0000" {
+		t.Fatalf("got %s, want #ff0000", got)
+	}
+}
+
+func TestHexColorDriverValue(t *testing.T) {
+	// database/sql passes query arguments by value, so HexColor (not just
+	// *HexColor) has to implement driver.Valuer.
+	got, err := driver.DefaultParameterConverter.ConvertValue(HexColor{R: 1, G: 0, B: 0})
+	if err != nil || got != "#ff0000" {
+		t.Errorf("ConvertValue(HexColor) == %v, %v, want #ff0000, <nil>", got, err)
+	}
+}
