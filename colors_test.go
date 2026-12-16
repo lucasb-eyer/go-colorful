@@ -745,6 +745,31 @@ func TestIssue11(t *testing.T) {
 	}
 }
 
+func TestBlendLuvLChWithGray(t *testing.T) {
+	tests := []struct {
+		name   string
+		gray   Color
+		accent Color
+	}{
+		{"gray to green", Color{0.5, 0.5, 0.5}, Color{0, 0.7, 0.25}},
+		{"white to blue", Color{1, 1, 1}, Color{0, 0.4, 1}},
+		{"black to blue", Color{0, 0, 0}, Color{0, 0.4, 1}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			grayL, grayC, _ := test.gray.LuvLCh()
+			accentL, accentC, accentH := test.accent.LuvLCh()
+			want := LuvLCh((grayL+accentL)/2, (grayC+accentC)/2, accentH)
+			if got := test.gray.BlendLuvLCh(test.accent, 0.5); got.DistanceRgb(want) > 1e-8 {
+				t.Errorf("gray to color = %s, want %s", got.Hex(), want.Hex())
+			}
+			if got := test.accent.BlendLuvLCh(test.gray, 0.5); got.DistanceRgb(want) > 1e-8 {
+				t.Errorf("color to gray = %s, want %s", got.Hex(), want.Hex())
+			}
+		})
+	}
+}
+
 // For testing angular interpolation internal function
 // NOTE: They are being tested in both directions.
 var anglevals = []struct {
