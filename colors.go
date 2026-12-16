@@ -1051,6 +1051,14 @@ func (col1 Color) BlendLuvLCh(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.LuvLCh()
 	l2, c2, h2 := col2.LuvLCh()
 
+	firstIsGray := col1.R == col1.G && col1.G == col1.B
+	secondIsGray := col2.R == col2.G && col2.G == col2.B
+	if firstIsGray && !secondIsGray {
+		h1 = h2
+	} else if secondIsGray && !firstIsGray {
+		h2 = h1
+	}
+
 	// We know that h are both in [0..360]
 	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), interp_angle(h1, h2, t))
 }
