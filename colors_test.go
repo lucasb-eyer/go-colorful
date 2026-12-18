@@ -795,3 +795,13 @@ func TestInterpolation(t *testing.T) {
 		}
 	}
 }
+
+func TestMakeColorHalfIntensity(t *testing.T) {
+	c, ok := MakeColor(color.RGBA64{R: 1, G: 2, A: 2})
+	if !ok || c != (Color{0.5, 1, 0}) {
+		t.Fatalf("MakeColor returned %v, %v", c, ok)
+	}
+	if r, _, _ := c.RGB255(); r != 128 {
+		t.Errorf("got red %d, want 128", r)
+	}
+}
