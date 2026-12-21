@@ -19,6 +19,7 @@ but only releases after v1.0.3 properly adhere to it.
 - The `Color` `LabWhiteRef`, `LuvWhiteRef`, `HclWhiteRef` and `LuvLChWhiteRef` methods and constructors now apply Bradford chromatic adaptation between D65 and the given white. Previously they did not, so for example white was bluish in `LabWhiteRef(D50)`. Results with D50 now match CSS `lab()`.
 - `Hcl` and `LuvLCh` no longer return hue 0 for colors at 45°, 90°, 225° or 270° (#91). Grays now always have hue 0 in `Hcl`, `LuvLCh` and `OkLch`. Before, `OkLch` gave grays an arbitrary hue.
 - `BlendLuvLCh` now keeps the other color's hue when blending with a gray, like `BlendHcl` and `BlendOkLch` already did. Before, it swept through hue 0, so white to blue passed through pink.
+- `FastLinearRgb` (both the method and the constructor) is now exact near black and off by at most 0.04/255 elsewhere, down from 1.24/255.
 - `Hex`, `RGB255` and `RGBA` now clamp components outside [0..1]. Before, they wrapped around, so for example a blue of 1.008 became `01`, and `RGBA` could return values above 0xffff.
 
 ## [1.4.1] - 2026-08-02

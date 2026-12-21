@@ -485,21 +485,21 @@ both with code and pretty pictures. Also note that this was somewhat covered abo
 A: Yes, they are.
 This library aims for correctness, readability, and modularity; it wasn't written with speed in mind.
 A large part of the slowness comes from these conversions going through `LinearRgb` which uses powers.
-I implemented a fast approximation to `LinearRgb` called `FastLinearRgb` by using Taylor approximations.
-The approximation is roughly 5x faster and precise up to roughly 0.5%,
+I implemented a fast approximation to `LinearRgb` called `FastLinearRgb` by using polynomial approximations.
+The approximation is roughly 5x faster and off by at most 0.04/255,
 the major caveat being that if the input values are outside the range 0-1, accuracy drops dramatically.
 You can use these in your conversions as follows:
 
 ```go
 col := // Get your color somehow
-l, a, b := XyzToLab(LinearRgbToXyz(col.LinearRgb()))
+l, a, b := XyzToLab(LinearRgbToXyz(col.FastLinearRgb()))
 ```
 
 If you need faster versions of `Distance*` and `Blend*` that make use of this fast approximation,
 feel free to implement them and open a pull-request, I'll happily accept.
 
-The derivation of these functions can be followed in [this Jupyter notebook](doc/LinearRGB Approximations.ipynb).
-Here's the main figure showing the approximation quality:
+The polynomials are derived by [this script](doc/fast_linear_fit.py).
+Here's the error of each approximation:
 
 ![approximation quality](doc/approx-quality.png)
 

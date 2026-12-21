@@ -209,14 +209,13 @@ func BenchmarkHex(b *testing.B) {
 
 // LinearRgb itself is implicitly tested by XYZ conversions below (they use it).
 // So what we do here is just test that the FastLinearRgb approximations stay
-// within their measured worst error, which is at black: the approximations do
-// not follow sRGB's linear segment near zero.
+// within the largest error that doc/fast_linear_fit.py reports for them.
 func TestFastLinearRgb(t *testing.T) {
-	const linearizeEps = 0.0034   // 0.84/255
-	const delinearizeEps = 0.0049 // 1.24/255
+	const linearizeEps = 0.025 / 255
+	const delinearizeEps = 0.04 / 255
 
-	for i := 0; i <= 255; i++ {
-		v := float64(i) / 255
+	for i := 0; i <= 100000; i++ {
+		v := float64(i) / 100000
 		want, _, _ := Color{v, v, v}.LinearRgb()
 		got, _, _ := Color{v, v, v}.FastLinearRgb()
 		if !near(got, want, linearizeEps) {
