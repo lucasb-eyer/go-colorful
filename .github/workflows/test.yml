@@ -5,14 +5,12 @@ on:
     paths-ignore:
       - "**.md"
       - "**.png"
-      - "**.ipynb"
       - "**.xcf"
       - "LICENSE"
   pull_request:
     paths-ignore:
       - "**.md"
       - "**.png"
-      - "**.ipynb"
       - "**.xcf"
       - "LICENSE"
 
@@ -22,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go-version: ["1.22", "1.23"]
+        # The two Go releases that are supported upstream.
+        go-version: [stable, oldstable]
     steps:
       - uses: actions/checkout@v4
       - name: Install Go
@@ -32,3 +31,14 @@ jobs:
       - name: Test
         run: |
           go test -race ./...
+
+  staticcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
