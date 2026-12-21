@@ -2,6 +2,8 @@ package colorful
 
 import (
 	"fmt"
+	"math"
+	"math/rand"
 	"testing"
 )
 
@@ -60,6 +62,27 @@ func TestConstraint(t *testing.T) {
 		l, a, b := col.Lab()
 		if l > 0.5 || a > 0.0 || b > 0.0 {
 			t.Errorf("Color %v in constrained palette violates the constraint: %v (lab: %v)", icol, col, [3]float64{l, a, b})
+		}
+	}
+}
+
+func TestSoftPaletteConstrainedMean(t *testing.T) {
+	grays := func(l, a, b float64) bool {
+		return math.Abs(a)+math.Abs(b) < 1e-6 &&
+			(math.Abs(l-0.2) < 1e-6 || math.Abs(l-0.4) < 1e-6 || math.Abs(l-0.8) < 1e-6)
+	}
+	for _, iterations := range []int{1, 10} {
+		palette, err := SoftPaletteExWithRand(1, SoftPaletteSettings{
+			CheckColor: grays,
+			Iterations: iterations,
+		}, rand.New(rand.NewSource(1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The mean is about 0.467. The closest allowed lightness is 0.4.
+		l, _, _ := palette[0].Lab()
+		if math.Abs(l-0.4) > 1e-6 {
+			t.Errorf("after %d iterations: lightness = %v, want 0.4", iterations, l)
 		}
 	}
 }

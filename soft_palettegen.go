@@ -74,25 +74,18 @@ func SoftPaletteExWithRand(colorsCount int, settings SoftPaletteSettings, rand R
 	}
 
 	clusters := make([]int, len(samples))
-	samples_used := make([]bool, len(samples))
+	var emptyClusters []int
 
 	// The actual k-means/medoid iterations
 	for i := 0; i < settings.Iterations; i++ {
 		// Reassigning the samples to clusters, i.e. to their closest mean.
-		// By the way, also check if any sample is used as a medoid and if so, mark that.
 		for isample, sample := range samples {
-			samples_used[isample] = false
 			mindist := math.Inf(+1)
 			for imean, mean := range means {
 				dist := lab_dist(sample, mean)
 				if dist < mindist {
 					mindist = dist
 					clusters[isample] = imean
-				}
-
-				// Mark samples which are used as a medoid.
-				if lab_eq(sample, mean) {
-					samples_used[isample] = true
 				}
 			}
 		}
@@ -110,39 +103,41 @@ func SoftPaletteExWithRand(colorsCount int, settings SoftPaletteSettings, rand R
 					newmean.B += sample.B
 				}
 			}
-			if nsamples > 0 {
-				newmean.L /= float64(nsamples)
-				newmean.A /= float64(nsamples)
-				newmean.B /= float64(nsamples)
-			} else {
-				// That mean doesn't have any samples? Get a new mean from the sample list!
-				var inewmean int
-				for inewmean = rand.Intn(len(samples_used)); samples_used[inewmean]; inewmean = rand.Intn(len(samples_used)) {
-				}
-				newmean = samples[inewmean]
-				samples_used[inewmean] = true
+			if nsamples == 0 {
+				emptyClusters = append(emptyClusters, imean)
+				continue
+			}
+			newmean.L /= float64(nsamples)
+			newmean.A /= float64(nsamples)
+			newmean.B /= float64(nsamples)
+			if check(newmean) {
+				means[imean] = newmean
+				continue
 			}
 
-			// But now we still need to check whether the new mean is an allowed color.
-			if nsamples > 0 && check(newmean) {
-				// It does, life's good (TM)
-				means[imean] = newmean
-			} else {
-				// New mean isn't an allowed color or doesn't have any samples!
-				// Switch to medoid mode and pick the closest (unused) sample.
-				// This should always find something thanks to len(samples) >= colorsCount
-				mindist := math.Inf(+1)
-				for isample, sample := range samples {
-					if !samples_used[isample] {
-						dist := lab_dist(sample, newmean)
-						if dist < mindist {
-							mindist = dist
-							newmean = sample
-						}
+			// Use the sample in this cluster closest to its centroid.
+			mindist := math.Inf(+1)
+			for isample, sample := range samples {
+				if clusters[isample] == imean {
+					if dist := lab_dist(sample, newmean); dist < mindist {
+						mindist = dist
+						means[imean] = sample
 					}
 				}
 			}
 		}
+
+		// Reseed empty clusters once the new means are known.
+		for _, imean := range emptyClusters {
+			for {
+				sample := samples[rand.Intn(len(samples))]
+				if !in(means, len(means), sample) {
+					means[imean] = sample
+					break
+				}
+			}
+		}
+		emptyClusters = emptyClusters[:0]
 	}
 	return labs2cols(means), nil
 }
@@ -167,14 +162,6 @@ func in(haystack []lab_t, upto int, needle lab_t) bool {
 		}
 	}
 	return false
-}
-
-const LAB_DELTA = 1e-6
-
-func lab_eq(lab1, lab2 lab_t) bool {
-	return math.Abs(lab1.L-lab2.L) < LAB_DELTA &&
-		math.Abs(lab1.A-lab2.A) < LAB_DELTA &&
-		math.Abs(lab1.B-lab2.B) < LAB_DELTA
 }
 
 // That's faster than using colorful's DistanceLab since we would have to
