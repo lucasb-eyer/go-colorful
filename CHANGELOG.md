@@ -7,6 +7,10 @@ The format of this file is based on [Keep a Changelog](https://keepachangelog.co
 but only releases after v1.0.3 properly adhere to it.
 
 ## [Unreleased]
+### Removed
+- The exported constant `LAB_DELTA`, which was only used internally by the soft palette generator (#97).
+### Fixed
+- `SoftPaletteEx` with a `CheckColor` constraint now moves a mean whose average falls outside the constraint to the closest sample in its cluster, and reseeds empty clusters. Before, both were silently skipped and the mean stayed where it was (#97).
 
 ## [1.4.1] - 2026-08-02
 ### Fixed
