@@ -649,10 +649,13 @@ func (col Color) Lab() (l, a, b float64) {
 	return XyzToLab(col.Xyz())
 }
 
-// Converts the given color to CIE L*a*b* space, taking into account
-// a given reference white. (i.e. the monitor's white)
+// Converts the given color to CIE L*a*b* space relative to the reference white
+// wref. The color is first adapted from D65 to wref with the Bradford transform,
+// so that white stays white: with D50 this gives the Lab of CSS Color Level 4
+// and ICC profiles.
 func (col Color) LabWhiteRef(wref [3]float64) (l, a, b float64) {
 	x, y, z := col.Xyz()
+	x, y, z = bradfordAdapt(x, y, z, D65, wref)
 	return XyzToLabWhiteRef(x, y, z, wref)
 }
 
@@ -663,10 +666,11 @@ func Lab(l, a, b float64) Color {
 	return Xyz(LabToXyz(l, a, b))
 }
 
-// Generates a color by using data given in CIE L*a*b* space, taking
-// into account a given reference white. (i.e. the monitor's white)
+// Generates a color by using data given in CIE L*a*b* space relative to the
+// reference white wref, adapting it to D65 with the Bradford transform.
 func LabWhiteRef(l, a, b float64, wref [3]float64) Color {
-	return Xyz(LabToXyzWhiteRef(l, a, b, wref))
+	x, y, z := LabToXyzWhiteRef(l, a, b, wref)
+	return Xyz(bradfordAdapt(x, y, z, wref, D65))
 }
 
 // DistanceLab is a good measure of visual similarity between two colors!
@@ -882,11 +886,13 @@ func (col Color) Luv() (l, u, v float64) {
 	return XyzToLuv(col.Xyz())
 }
 
-// Converts the given color to CIE L*u*v* space, taking into account
-// a given reference white. (i.e. the monitor's white)
+// Converts the given color to CIE L*u*v* space relative to the reference white
+// wref. The color is first adapted from D65 to wref with the Bradford transform,
+// so that white stays white.
 // L* is in [0..1] and both u* and v* are in about [-1..1]
 func (col Color) LuvWhiteRef(wref [3]float64) (l, u, v float64) {
 	x, y, z := col.Xyz()
+	x, y, z = bradfordAdapt(x, y, z, D65, wref)
 	return XyzToLuvWhiteRef(x, y, z, wref)
 }
 
@@ -898,11 +904,12 @@ func Luv(l, u, v float64) Color {
 	return Xyz(LuvToXyz(l, u, v))
 }
 
-// Generates a color by using data given in CIE L*u*v* space, taking
-// into account a given reference white. (i.e. the monitor's white)
+// Generates a color by using data given in CIE L*u*v* space relative to the
+// reference white wref, adapting it to D65 with the Bradford transform.
 // L* is in [0..1] and both u* and v* are in about [-1..1]
 func LuvWhiteRef(l, u, v float64, wref [3]float64) Color {
-	return Xyz(LuvToXyzWhiteRef(l, u, v, wref))
+	x, y, z := LuvToXyzWhiteRef(l, u, v, wref)
+	return Xyz(bradfordAdapt(x, y, z, wref, D65))
 }
 
 // DistanceLuv is a good measure of visual similarity between two colors!
@@ -949,8 +956,8 @@ func LabToHcl(L, a, b float64) (h, c, l float64) {
 	return
 }
 
-// Converts the given color to HCL space, taking into account
-// a given reference white. (i.e. the monitor's white)
+// Converts the given color to HCL space relative to the reference white wref,
+// adapting it from D65 with the Bradford transform (see LabWhiteRef).
 // H values are in [0..360], C and L values are in [0..1]
 func (col Color) HclWhiteRef(wref [3]float64) (h, c, l float64) {
 	L, a, b := col.LabWhiteRef(wref)
@@ -973,8 +980,8 @@ func HclToLab(h, c, l float64) (L, a, b float64) {
 	return
 }
 
-// Generates a color by using data given in HCL space, taking
-// into account a given reference white. (i.e. the monitor's white)
+// Generates a color by using data given in HCL space relative to the reference
+// white wref, adapting it to D65 with the Bradford transform (see LabWhiteRef).
 // H values are in [0..360], C and L values are in [0..1]
 func HclWhiteRef(h, c, l float64, wref [3]float64) Color {
 	L, a, b := HclToLab(h, c, l)
@@ -1018,8 +1025,8 @@ func LuvToLuvLCh(L, u, v float64) (l, c, h float64) {
 	return
 }
 
-// Converts the given color to LuvLCh space, taking into account
-// a given reference white. (i.e. the monitor's white)
+// Converts the given color to LuvLCh space relative to the reference white wref,
+// adapting it from D65 with the Bradford transform (see LuvWhiteRef).
 // h values are in [0..360], c and l values are in [0..1]
 func (col Color) LuvLChWhiteRef(wref [3]float64) (l, c, h float64) {
 	return LuvToLuvLCh(col.LuvWhiteRef(wref))
@@ -1041,8 +1048,8 @@ func LuvLChToLuv(l, c, h float64) (L, u, v float64) {
 	return
 }
 
-// Generates a color by using data given in LuvLCh space, taking
-// into account a given reference white. (i.e. the monitor's white)
+// Generates a color by using data given in LuvLCh space relative to the reference
+// white wref, adapting it to D65 with the Bradford transform (see LuvWhiteRef).
 // h values are in [0..360], C and L values are in [0..1]
 func LuvLChWhiteRef(l, c, h float64, wref [3]float64) Color {
 	L, u, v := LuvLChToLuv(l, c, h)

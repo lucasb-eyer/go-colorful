@@ -23,6 +23,51 @@ func D65ToD50(x, y, z float64) (xo, yo, zo float64) {
 	return
 }
 
+// bradfordM is the Bradford cone response matrix, as used by CSS Color Level 4.
+var bradfordM = [3][3]float64{
+	{0.8951, 0.2664, -0.1614},
+	{-0.7502, 1.7135, 0.0367},
+	{0.0389, -0.0685, 1.0296},
+}
+
+var bradfordMInv = inv3(bradfordM)
+
+// bradfordAdapt converts XYZ values relative to the white point `from` into
+// XYZ values relative to the white point `to`, using the Bradford transform.
+func bradfordAdapt(x, y, z float64, from, to [3]float64) (xo, yo, zo float64) {
+	if from == to {
+		return x, y, z
+	}
+	src := mul3(bradfordM, from)
+	dst := mul3(bradfordM, to)
+	cone := mul3(bradfordM, [3]float64{x, y, z})
+	for i := range cone {
+		cone[i] *= dst[i] / src[i]
+	}
+	out := mul3(bradfordMInv, cone)
+	return out[0], out[1], out[2]
+}
+
+func mul3(m [3][3]float64, v [3]float64) [3]float64 {
+	return [3]float64{
+		m[0][0]*v[0] + m[0][1]*v[1] + m[0][2]*v[2],
+		m[1][0]*v[0] + m[1][1]*v[1] + m[1][2]*v[2],
+		m[2][0]*v[0] + m[2][1]*v[1] + m[2][2]*v[2],
+	}
+}
+
+func inv3(m [3][3]float64) [3][3]float64 {
+	c00 := m[1][1]*m[2][2] - m[1][2]*m[2][1]
+	c01 := m[1][2]*m[2][0] - m[1][0]*m[2][2]
+	c02 := m[1][0]*m[2][1] - m[1][1]*m[2][0]
+	det := m[0][0]*c00 + m[0][1]*c01 + m[0][2]*c02
+	return [3][3]float64{
+		{c00 / det, (m[0][2]*m[2][1] - m[0][1]*m[2][2]) / det, (m[0][1]*m[1][2] - m[0][2]*m[1][1]) / det},
+		{c01 / det, (m[0][0]*m[2][2] - m[0][2]*m[2][0]) / det, (m[0][2]*m[1][0] - m[0][0]*m[1][2]) / det},
+		{c02 / det, (m[0][1]*m[2][0] - m[0][0]*m[2][1]) / det, (m[0][0]*m[1][1] - m[0][1]*m[1][0]) / det},
+	}
+}
+
 /// XYZ D50 ///
 ///////////////
 

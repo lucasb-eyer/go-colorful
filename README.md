@@ -393,8 +393,12 @@ TODO: describe some more.
 
 ### Want to use some other reference point?
 
+The `WhiteRef` functions take a reference white and use the Bradford transform
+to adapt colors between it and sRGB's D65 white, so white stays white. With
+`colorful.D50`, this gives the same L\*a\*b\* as CSS `lab()` and ICC profiles.
+
 ```go
-c := colorful.LabWhiteRef(0.507850, 0.040585,-0.370945, colorful.D50)
+c := colorful.LabWhiteRef(0.5, 0.1, -0.2, colorful.D50)
 l, a, b := c.LabWhiteRef(colorful.D50)
 ```
 
