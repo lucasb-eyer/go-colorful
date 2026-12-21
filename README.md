@@ -224,7 +224,7 @@ above the result is satisfactory:
 
 ![Invalid RGB colors clamped to the valid range.](doc/colorblend/clamped.png)
 
-The following is the code creating the above three images; it can be found in `doc/colorblend/colorblend.go`
+The following is the code creating the above two images; it can be found in `doc/colorblend/colorblend.go`
 
 ```go
 package main
