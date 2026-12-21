@@ -10,25 +10,10 @@ import (
 
 var bench_result float64 // Dummy for benchmarks to avoid optimization
 
-// Checks whether the relative error is below eps
-func almosteq_eps(v1, v2, eps float64) bool {
-	if math.Abs(v1) > delta {
-		return math.Abs((v1-v2)/v1) < eps
-	}
-	return true
-}
-
-// Checks whether the relative error is below the 8bit RGB delta, which should be good enough.
-const delta = 1.0 / 256.0
-
 // exactDelta is the tolerance for results that are exact up to float64 rounding.
 // Rounding error in this package's conversions is a few times 1e-16, so this
 // leaves room for error that accumulates across chained conversions.
 const exactDelta = 1e-12
-
-func almosteq(v1, v2 float64) bool {
-	return almosteq_eps(v1, v2, delta)
-}
 
 // Note: the XYZ, L*a*b*, etc. are using D65 white and D50 white if postfixed by "50".
 // For D50 white, the colors are first adapted from D65 with the Bradford transform.
@@ -51,21 +36,21 @@ var vals = []struct {
 	rgba   [4]uint32
 	rgb255 [3]uint8
 }{
-	{Color{1.0, 1.0, 1.0}, [3]float64{0.0, 0.0, 1.00}, [3]float64{0.0, 0.0, 1.0}, "#ffffff", [3]float64{0.950456, 1.000000, 1.089058}, [3]float64{0.312700, 0.329000, 1.000000}, [3]float64{1.000000, 0.000000, 0.000000}, [3]float64{1.000000, 0.000000, 0.000000}, [3]float64{1.000000, 0.000000, 0.000000}, [3]float64{1.000000, 0.000000, 0.000000}, [3]float64{0.0000, 0.000000, 1.000000}, [3]float64{0.0000, 0.000000, 1.000000}, [4]uint32{65535, 65535, 65535, 65535}, [3]uint8{255, 255, 255}},
-	{Color{0.5, 1.0, 1.0}, [3]float64{180.0, 1.0, 0.75}, [3]float64{180.0, 0.5, 1.0}, "#80ffff", [3]float64{0.626334, 0.832874, 1.073865}, [3]float64{0.247262, 0.328800, 0.832874}, [3]float64{0.931401, -0.353261, -0.108929}, [3]float64{0.928008, -0.370565, -0.115243}, [3]float64{0.931401, -0.538992, -0.116308}, [3]float64{0.928008, -0.581032, -0.086154}, [3]float64{197.1373, 0.369674, 0.931401}, [3]float64{197.2753, 0.388071, 0.928008}, [4]uint32{32768, 65535, 65535, 65535}, [3]uint8{128, 255, 255}},
-	{Color{1.0, 0.5, 1.0}, [3]float64{300.0, 1.0, 0.75}, [3]float64{300.0, 0.5, 1.0}, "#ff80ff", [3]float64{0.669409, 0.437907, 0.995376}, [3]float64{0.318358, 0.208260, 0.437907}, [3]float64{0.720884, 0.651687, -0.422160}, [3]float64{0.719977, 0.616887, -0.419143}, [3]float64{0.720884, 0.600372, -0.776370}, [3]float64{0.719977, 0.661432, -0.679424}, [3]float64{327.0650, 0.776476, 0.720884}, [3]float64{325.8059, 0.745808, 0.719977}, [4]uint32{65535, 32768, 65535, 65535}, [3]uint8{255, 128, 255}},
-	{Color{1.0, 1.0, 0.5}, [3]float64{60.0, 1.0, 0.75}, [3]float64{60.0, 0.5, 1.0}, "#ffff80", [3]float64{0.808605, 0.943260, 0.341979}, [3]float64{0.386182, 0.450492, 0.943260}, [3]float64{0.977632, -0.165842, 0.602038}, [3]float64{0.981277, -0.121746, 0.600052}, [3]float64{0.977632, 0.057583, 0.798309}, [3]float64{0.981277, 0.060392, 0.638048}, [3]float64{105.4012, 0.624463, 0.977632}, [3]float64{101.4692, 0.612278, 0.981277}, [4]uint32{65535, 65535, 32768, 65535}, [3]uint8{255, 255, 128}},
-	{Color{0.5, 0.5, 1.0}, [3]float64{240.0, 1.0, 0.75}, [3]float64{240.0, 0.5, 1.0}, "#8080ff", [3]float64{0.345287, 0.270781, 0.980182}, [3]float64{0.216311, 0.169636, 0.270781}, [3]float64{0.590466, 0.332916, -0.637092}, [3]float64{0.581967, 0.259374, -0.647612}, [3]float64{0.590466, -0.075656, -1.048861}, [3]float64{0.581967, -0.088346, -0.933388}, [3]float64{297.5895, 0.718832, 0.590466}, [3]float64{291.8265, 0.697622, 0.581967}, [4]uint32{32768, 32768, 65535, 65535}, [3]uint8{128, 128, 255}},
-	{Color{1.0, 0.5, 0.5}, [3]float64{0.0, 1.0, 0.75}, [3]float64{0.0, 0.5, 1.0}, "#ff8080", [3]float64{0.527559, 0.381167, 0.248296}, [3]float64{0.455963, 0.329438, 0.381167}, [3]float64{0.681065, 0.483847, 0.228304}, [3]float64{0.686724, 0.494694, 0.239289}, [3]float64{0.681065, 0.921382, 0.198824}, [3]float64{0.686724, 0.955884, 0.141736}, [3]float64{25.2603, 0.535005, 0.681065}, [3]float64{25.8135, 0.549529, 0.686724}, [4]uint32{65535, 32768, 32768, 65535}, [3]uint8{255, 128, 128}},
-	{Color{0.5, 1.0, 0.5}, [3]float64{120.0, 1.0, 0.75}, [3]float64{120.0, 0.5, 1.0}, "#80ff80", [3]float64{0.484483, 0.776134, 0.326785}, [3]float64{0.305205, 0.488933, 0.776134}, [3]float64{0.906032, -0.600866, 0.499028}, [3]float64{0.906650, -0.556485, 0.490561}, [3]float64{0.906032, -0.588609, 0.761159}, [3]float64{0.906650, -0.609154, 0.625724}, [3]float64{140.2899, 0.781069, 0.906032}, [3]float64{138.6027, 0.741839, 0.906650}, [4]uint32{32768, 65535, 32768, 65535}, [3]uint8{128, 255, 128}},
-	{Color{0.5, 0.5, 0.5}, [3]float64{0.0, 0.0, 0.50}, [3]float64{0.0, 0.0, 0.5}, "#808080", [3]float64{0.203437, 0.214041, 0.233103}, [3]float64{0.312700, 0.329000, 0.214041}, [3]float64{0.533890, 0.000000, 0.000000}, [3]float64{0.533890, 0.000000, 0.000000}, [3]float64{0.533890, 0.000000, 0.000000}, [3]float64{0.533890, 0.000000, 0.000000}, [3]float64{0.0000, 0.000000, 0.533890}, [3]float64{0.0000, 0.000000, 0.533890}, [4]uint32{32768, 32768, 32768, 65535}, [3]uint8{128, 128, 128}},
-	{Color{0.0, 1.0, 1.0}, [3]float64{180.0, 1.0, 0.50}, [3]float64{180.0, 1.0, 1.0}, "#00ffff", [3]float64{0.538065, 0.787361, 1.069727}, [3]float64{0.224647, 0.328731, 0.787361}, [3]float64{0.911148, -0.480789, -0.141290}, [3]float64{0.906660, -0.506565, -0.149617}, [3]float64{0.911148, -0.704644, -0.152054}, [3]float64{0.906660, -0.762590, -0.113075}, [3]float64{196.3765, 0.501120, 0.911148}, [3]float64{196.4548, 0.528198, 0.906660}, [4]uint32{0, 65535, 65535, 65535}, [3]uint8{0, 255, 255}},
-	{Color{1.0, 0.0, 1.0}, [3]float64{300.0, 1.0, 0.50}, [3]float64{300.0, 1.0, 1.0}, "#ff00ff", [3]float64{0.592872, 0.284831, 0.969863}, [3]float64{0.320893, 0.154166, 0.284831}, [3]float64{0.603227, 0.982374, -0.608289}, [3]float64{0.601689, 0.935396, -0.605008}, [3]float64{0.603227, 0.840556, -1.086964}, [3]float64{0.601689, 0.948746, -0.974553}, [3]float64{328.2341, 1.155455, 0.603227}, [3]float64{327.1055, 1.114002, 0.601689}, [4]uint32{65535, 0, 65535, 65535}, [3]uint8{255, 0, 255}},
-	{Color{1.0, 1.0, 0.0}, [3]float64{60.0, 1.0, 0.50}, [3]float64{60.0, 1.0, 1.0}, "#ffff00", [3]float64{0.769975, 0.927808, 0.138526}, [3]float64{0.419306, 0.505257, 0.927808}, [3]float64{0.971386, -0.215600, 0.944838}, [3]float64{0.976070, -0.157498, 0.933936}, [3]float64{0.971386, 0.077042, 1.068081}, [3]float64{0.976070, 0.079859, 0.843720}, [3]float64{102.8541, 0.969125, 0.971386}, [3]float64{99.5723, 0.947123, 0.976070}, [4]uint32{65535, 65535, 0, 65535}, [3]uint8{255, 255, 0}},
-	{Color{0.0, 0.0, 1.0}, [3]float64{240.0, 1.0, 0.50}, [3]float64{240.0, 1.0, 1.0}, "#0000ff", [3]float64{0.180481, 0.072192, 0.950532}, [3]float64{0.150000, 0.060000, 0.072192}, [3]float64{0.323009, 0.791953, -1.078555}, [3]float64{0.295683, 0.682874, -1.120297}, [3]float64{0.323009, -0.094024, -1.303511}, [3]float64{0.295683, -0.115443, -1.219672}, [3]float64{306.2888, 1.338084, 0.323009}, [3]float64{301.3643, 1.312014, 0.295683}, [4]uint32{0, 0, 65535, 65535}, [3]uint8{0, 0, 255}},
-	{Color{0.0, 1.0, 0.0}, [3]float64{120.0, 1.0, 0.50}, [3]float64{120.0, 1.0, 1.0}, "#00ff00", [3]float64{0.357584, 0.715169, 0.119195}, [3]float64{0.300000, 0.600000, 0.715169}, [3]float64{0.877355, -0.861816, 0.831866}, [3]float64{0.878185, -0.792711, 0.809946}, [3]float64{0.877355, -0.830671, 1.074181}, [3]float64{0.878185, -0.849261, 0.872362}, [3]float64{136.0131, 1.197801, 0.877355}, [3]float64{134.3839, 1.133315, 0.878185}, [4]uint32{0, 65535, 0, 65535}, [3]uint8{0, 255, 0}},
-	{Color{1.0, 0.0, 0.0}, [3]float64{0.0, 1.0, 0.50}, [3]float64{0.0, 1.0, 1.0}, "#ff0000", [3]float64{0.412391, 0.212639, 0.019331}, [3]float64{0.640000, 0.330000, 0.212639}, [3]float64{0.532371, 0.800901, 0.672033}, [3]float64{0.542905, 0.808049, 0.698910}, [3]float64{0.532371, 1.750098, 0.377651}, [3]float64{0.542905, 1.750358, 0.259539}, [3]float64{39.9999, 1.045500, 0.532371}, [3]float64{40.8577, 1.068372, 0.542905}, [4]uint32{65535, 0, 0, 65535}, [3]uint8{255, 0, 0}},
-	{Color{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.00}, [3]float64{0.0, 0.0, 0.0}, "#000000", [3]float64{0.000000, 0.000000, 0.000000}, [3]float64{0.312700, 0.329000, 0.000000}, [3]float64{0.000000, 0.000000, 0.000000}, [3]float64{0.000000, 0.000000, 0.000000}, [3]float64{0.000000, 0.000000, 0.000000}, [3]float64{0.000000, 0.000000, 0.000000}, [3]float64{0.0000, 0.000000, 0.000000}, [3]float64{0.0000, 0.000000, 0.000000}, [4]uint32{0, 0, 0, 65535}, [3]uint8{0, 0, 0}},
+	{Color{1.0, 1.0, 1.0}, [3]float64{0.0, 0.0, 1.00}, [3]float64{0.0, 0.0, 1.0}, "#ffffff", [3]float64{0.9504559270516715, 0.9999999999999999, 1.0890577507598784}, [3]float64{0.3127, 0.329, 0.9999999999999999}, [3]float64{1.0, 0.0, 0.0}, [3]float64{1.0, 0.0, 0.0}, [3]float64{1.0, -3.608224830031759e-16, -7.216449660063518e-16}, [3]float64{1.0, 3.608224830031759e-16, 0.0}, [3]float64{0.0, 0.0, 1.0}, [3]float64{0.0, 0.0, 1.0}, [4]uint32{65535, 65535, 65535, 65535}, [3]uint8{255, 255, 255}},
+	{Color{0.5, 1.0, 1.0}, [3]float64{180.0, 1.0, 0.75}, [3]float64{180.0, 0.5, 1.0}, "#80ffff", [3]float64{0.6263337247849776, 0.8328744894562358, 1.0738645225286272}, [3]float64{0.2472624317861771, 0.3288000685358575, 0.8328744894562358}, [3]float64{0.9314014067993363, -0.35326105028876065, -0.10892931406157323}, [3]float64{0.928007853393659, -0.3705650778176456, -0.1152427918825547}, [3]float64{0.9314014067993363, -0.5389917557578989, -0.11630818126686206}, [3]float64{0.928007853393659, -0.581032402408253, -0.08615410066608317}, [3]float64{197.137334506424, 0.36967413368133173, 0.9314014067993363}, [3]float64{197.27527828058516, 0.38807135681325866, 0.928007853393659}, [4]uint32{32768, 65535, 65535, 65535}, [3]uint8{128, 255, 255}},
+	{Color{1.0, 0.5, 1.0}, [3]float64{300.0, 1.0, 0.75}, [3]float64{300.0, 0.5, 1.0}, "#ff80ff", [3]float64{0.6694093474881047, 0.4379068408728659, 0.9953755575720227}, [3]float64{0.3183582894558225, 0.2082601226355985, 0.4379068408728659}, [3]float64{0.7208836837263844, 0.6516866470142729, -0.422159710522942}, [3]float64{0.719977179018364, 0.6168865766166193, -0.41914318955266777}, [3]float64{0.7208836837263844, 0.6003720291937182, -0.7763701165834515}, [3]float64{0.719977179018364, 0.6614324095483818, -0.6794243820157986}, [3]float64{327.06501320641814, 0.7764755676037204, 0.7208836837263844}, [3]float64{325.8058770783787, 0.7458083277613329, 0.719977179018364}, [4]uint32{65535, 32768, 65535, 65535}, [3]uint8{255, 128, 255}},
+	{Color{1.0, 1.0, 0.5}, [3]float64{60.0, 1.0, 0.75}, [3]float64{60.0, 0.5, 1.0}, "#ffff80", [3]float64{0.8086054524344983, 0.9432598101531307, 0.34197858444276624}, [3]float64{0.3861823094311962, 0.45049195597413516, 0.9432598101531307}, [3]float64{0.9776319121513382, -0.16584210343697947, 0.6020383062320507}, [3]float64{0.9812768127066637, -0.12174559296153632, 0.6000515621668505}, [3]float64{0.9776319121513382, 0.05758317361434014, 0.7983093253273169}, [3]float64{0.9812768127066637, 0.06039189030808601, 0.6380479396778234}, [3]float64{105.40116108366533, 0.6244627494439986, 0.9776319121513382}, [3]float64{101.46916355373111, 0.6122776058818694, 0.9812768127066637}, [4]uint32{65535, 65535, 32768, 65535}, [3]uint8{255, 255, 128}},
+	{Color{0.5, 0.5, 1.0}, [3]float64{240.0, 1.0, 0.75}, [3]float64{240.0, 0.5, 1.0}, "#8080ff", [3]float64{0.3452871452214106, 0.2707813303291018, 0.9801823293407714}, [3]float64{0.21631133664169216, 0.16963583009597538, 0.2707813303291018}, [3]float64{0.590465782009091, 0.3329157754330486, -0.6370921813542463}, [3]float64{0.5819672182842934, 0.2593742579825481, -0.6476119427987111}, [3]float64{0.590465782009091, -0.07565582664138469, -1.0488611191815715}, [3]float64{0.5819672182842934, -0.08834615942048585, -0.9333883193443223}, [3]float64{297.58954806135205, 0.7188319421637438, 0.590465782009091}, [3]float64{291.82653435368377, 0.6976218418022178, 0.5819672182842934}, [4]uint32{32768, 32768, 65535, 65535}, [3]uint8{128, 128, 255}},
+	{Color{1.0, 0.5, 0.5}, [3]float64{0.0, 1.0, 0.75}, [3]float64{0.0, 0.5, 1.0}, "#ff8080", [3]float64{0.5275588728709314, 0.3811666510259966, 0.2482963912549106}, [3]float64{0.4559627315284678, 0.32943771075932926, 0.3811666510259966}, [3]float64{0.6810651175517378, 0.4838471694617158, 0.22830371736162866}, [3]float64{0.6867235335273867, 0.49469437699418584, 0.23928890719141016}, [3]float64{0.6810651175517378, 0.9213820626528565, 0.19882358276217857}, [3]float64{0.6867235335273867, 0.9558841185432546, 0.1417362202740302}, [3]float64{25.260323259850605, 0.5350052997468836, 0.6810651175517378}, [3]float64{25.813545641353166, 0.5495286232167756, 0.6867235335273867}, [4]uint32{65535, 32768, 32768, 65535}, [3]uint8{255, 128, 128}},
+	{Color{0.5, 1.0, 0.5}, [3]float64{120.0, 1.0, 0.75}, [3]float64{120.0, 0.5, 1.0}, "#80ff80", [3]float64{0.4844832501678044, 0.7761342996093665, 0.326785356211515}, [3]float64{0.30520496613684384, 0.48893339975711136, 0.7761342996093665}, [3]float64{0.9060320980479645, -0.6008659568124686, 0.49902755341228056}, [3]float64{0.9066500687660626, -0.5564846491759762, 0.4905610196041992}, [3]float64{0.9060320980479645, -0.5886092903074864, 0.7611591498555225}, [3]float64{0.9066500687660626, -0.6091539748014254, 0.62572389394181}, [3]float64{140.2898958727686, 0.7810687531330451, 0.9060320980479645}, [3]float64{138.60267620329589, 0.7418391191650793, 0.9066500687660626}, [4]uint32{32768, 65535, 32768, 65535}, [3]uint8{128, 255, 128}},
+	{Color{0.5, 0.5, 0.5}, [3]float64{0.0, 0.0, 0.50}, [3]float64{0.0, 0.0, 0.5}, "#808080", [3]float64{0.20343667060423742, 0.21404114048223252, 0.23310316302365933}, [3]float64{0.3127, 0.329, 0.21404114048223252}, [3]float64{0.5338896474111431, 5.551115123125783e-16, 0.0}, [3]float64{0.5338896474111431, 5.551115123125783e-16, 0.0}, [3]float64{0.5338896474111431, -1.9263938822857872e-16, -7.705575529143149e-16}, [3]float64{0.5338896474111431, 7.705575529143149e-16, 0.0}, [3]float64{0.0, 5.551115123125783e-16, 0.5338896474111431}, [3]float64{0.0, 5.551115123125783e-16, 0.5338896474111431}, [4]uint32{32768, 32768, 32768, 65535}, [3]uint8{128, 128, 128}},
+	{Color{0.0, 1.0, 1.0}, [3]float64{180.0, 1.0, 0.50}, [3]float64{180.0, 1.0, 1.0}, "#00ffff", [3]float64{0.5380651277857122, 0.7873609941284896, 1.0697269320442866}, [3]float64{0.2246474925251427, 0.3287309730905137, 0.7873609941284896}, [3]float64{0.9111475231670536, -0.48078888386977325, -0.14128985262449456}, [3]float64{0.9066601217606479, -0.5065650491461399, -0.14961671340663574}, [3]float64{0.9111475231670536, -0.704643799638778, -0.15205397466927034}, [3]float64{0.9066601217606479, -0.7625903295608242, -0.11307507765083503}, [3]float64{196.3765264724403, 0.5011195199824027, 0.9111475231670536}, [3]float64{196.45478915513263, 0.5281981729872175, 0.9066601217606479}, [4]uint32{0, 65535, 65535, 65535}, [3]uint8{0, 255, 255}},
+	{Color{1.0, 0.0, 1.0}, [3]float64{300.0, 1.0, 0.50}, [3]float64{300.0, 1.0, 1.0}, "#ff00ff", [3]float64{0.5928715876677937, 0.28483132123224403, 0.9698629709652524}, [3]float64{0.3208933408702163, 0.15416571843869062, 0.28483132123224403}, [3]float64{0.6032273135455138, 0.9823744381318433, -0.6082891023104393}, [3]float64{0.6016894140086483, 0.9353958629561244, -0.6050080295653872}, [3]float64{0.6032273135455138, 0.8405560198975199, -1.0869636549176993}, [3]float64{0.6016894140086483, 0.9487456047046843, -0.9745529352074123}, [3]float64{328.2340882535772, 1.155454529042357, 0.6032273135455138}, [3]float64{327.10547104459664, 1.1140018564948737, 0.6016894140086483}, [4]uint32{65535, 0, 65535, 65535}, [3]uint8{255, 0, 255}},
+	{Color{1.0, 1.0, 0.0}, [3]float64{60.0, 1.0, 0.50}, [3]float64{60.0, 1.0, 1.0}, "#ffff00", [3]float64{0.7699751386498372, 0.9278076846392662, 0.13852559851021778}, [3]float64{0.4193059997488717, 0.5052570001994254, 0.9278076846392662}, [3]float64{0.9713855934179699, -0.21559970814535034, 0.9448384001557011}, [3]float64{0.9760700786450093, -0.1574982839782768, 0.933935907059587}, [3]float64{0.9713855934179699, 0.07704219177269903, 1.0680811125089555}, [3]float64{0.9760700786450093, 0.07985897883667596, 0.84372018579942}, [3]float64{102.85405969397789, 0.9691247786333528, 0.9713855934179699}, [3]float64{99.57225496716153, 0.9471230057132577, 0.9760700786450093}, [4]uint32{65535, 65535, 0, 65535}, [3]uint8{255, 255, 0}},
+	{Color{0.0, 0.0, 1.0}, [3]float64{240.0, 1.0, 0.50}, [3]float64{240.0, 1.0, 1.0}, "#0000ff", [3]float64{0.1804807884018343, 0.07219231536073371, 0.9505321522496606}, [3]float64{0.15, 0.06, 0.07219231536073371}, [3]float64{0.32300872903980177, 0.7919527030740425, -1.0785546553974266}, [3]float64{0.2956830197909668, 0.6828736460254686, -1.120297095251052}, [3]float64{0.32300872903980177, -0.09402407214824064, -1.3035108850356179}, [3]float64{0.2956830197909668, -0.11544316927336766, -1.2196716467888056}, [3]float64{306.2888032572933, 1.3380841634911251, 0.32300872903980177}, [3]float64{301.3642677330783, 1.312014480889621, 0.2956830197909668}, [4]uint32{0, 0, 65535, 65535}, [3]uint8{0, 0, 255}},
+	{Color{0.0, 1.0, 0.0}, [3]float64{120.0, 1.0, 0.50}, [3]float64{120.0, 1.0, 1.0}, "#00ff00", [3]float64{0.35758433938387796, 0.7151686787677559, 0.11919477979462595}, [3]float64{0.3, 0.6, 0.7151686787677559}, [3]float64{0.8773551910966, -0.8618159689039895, 0.8318662027363}, [3]float64{0.878185343650279, -0.792710607755514, 0.8099458148439911}, [3]float64{0.8773551910966, -0.8306711971440057, 1.074181112393423}, [3]float64{0.878185343650279, -0.8492608457108943, 0.8723620387173286}, [3]float64{136.0130686850149, 1.1978013789910384, 0.8773551910966}, [3]float64{134.38385636182159, 1.1333147535576393, 0.878185343650279}, [4]uint32{0, 65535, 0, 65535}, [3]uint8{0, 255, 0}},
+	{Color{1.0, 0.0, 0.0}, [3]float64{0.0, 1.0, 0.50}, [3]float64{0.0, 1.0, 1.0}, "#ff0000", [3]float64{0.41239079926595934, 0.2126390058715103, 0.019330818715591825}, [3]float64{0.64, 0.33, 0.2126390058715103}, [3]float64{0.5323711559542936, 0.8009011352310386, 0.6720326351172214}, [3]float64{0.5429054140467191, 0.8080492817043522, 0.6989096476862429}, [3]float64{0.5323711559542936, 1.7500982216288483, 0.3776509362555981}, [3]float64{0.5429054140467191, 1.750358201285119, 0.25953894490253193}, [3]float64{39.99986515439812, 1.0455001152926586, 0.5323711559542936}, [3]float64{40.857656505011626, 1.068371816032147, 0.5429054140467191}, [4]uint32{65535, 0, 0, 65535}, [3]uint8{255, 0, 0}},
+	{Color{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.00}, [3]float64{0.0, 0.0, 0.0}, "#000000", [3]float64{0.0, 0.0, 0.0}, [3]float64{0.3127, 0.329, 0.0}, [3]float64{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.0}, [3]float64{0.0, 0.0, 0.0}, [4]uint32{0, 0, 0, 65535}, [3]uint8{0, 0, 0}},
 }
 
 // For testing short-hex values, since the above contains colors which don't
@@ -91,6 +76,11 @@ var shorthexvals = []struct {
 	{Color{0.0, 0.0, 0.0}, "#000"},
 }
 
+// rgb255Color returns the color that 8-bit components encode exactly.
+func rgb255Color(c [3]uint8) Color {
+	return Color{float64(c[0]) / 255, float64(c[1]) / 255, float64(c[2]) / 255}
+}
+
 /// RGBA ///
 ////////////
 
@@ -98,7 +88,7 @@ func TestRGBAConversion(t *testing.T) {
 	for i, tt := range vals {
 		r, g, b, a := tt.c.RGBA()
 		if r != tt.rgba[0] || g != tt.rgba[1] || b != tt.rgba[2] || a != tt.rgba[3] {
-			t.Errorf("%v. %v.RGBA() => (%v), want %v (delta %v)", i, tt.c, []uint32{r, g, b, a}, tt.rgba, delta)
+			t.Errorf("%v. %v.RGBA() => (%v), want %v", i, tt.c, []uint32{r, g, b, a}, tt.rgba)
 		}
 	}
 }
@@ -110,7 +100,7 @@ func TestRGB255Conversion(t *testing.T) {
 	for i, tt := range vals {
 		r, g, b := tt.c.RGB255()
 		if r != tt.rgb255[0] || g != tt.rgb255[1] || b != tt.rgb255[2] {
-			t.Errorf("%v. %v.RGB255() => (%v), want %v (delta %v)", i, tt.c, []uint8{r, g, b}, tt.rgb255, delta)
+			t.Errorf("%v. %v.RGB255() => (%v), want %v", i, tt.c, []uint8{r, g, b}, tt.rgb255)
 		}
 	}
 }
@@ -121,8 +111,8 @@ func TestRGB255Conversion(t *testing.T) {
 func TestHsvCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Hsv(tt.hsv[0], tt.hsv[1], tt.hsv[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Hsv(%v) => (%v), want %v (delta %v)", i, tt.hsv, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Hsv(%v) => (%v), want %v", i, tt.hsv, c, tt.c)
 		}
 	}
 }
@@ -130,8 +120,8 @@ func TestHsvCreation(t *testing.T) {
 func TestHsvConversion(t *testing.T) {
 	for i, tt := range vals {
 		h, s, v := tt.c.Hsv()
-		if !almosteq(h, tt.hsv[0]) || !almosteq(s, tt.hsv[1]) || !almosteq(v, tt.hsv[2]) {
-			t.Errorf("%v. %v.Hsv() => (%v), want %v (delta %v)", i, tt.c, []float64{h, s, v}, tt.hsv, delta)
+		if !near(h, tt.hsv[0], exactDelta) || !near(s, tt.hsv[1], exactDelta) || !near(v, tt.hsv[2], exactDelta) {
+			t.Errorf("%v. %v.Hsv() => (%v), want %v", i, tt.c, []float64{h, s, v}, tt.hsv)
 		}
 	}
 }
@@ -142,8 +132,8 @@ func TestHsvConversion(t *testing.T) {
 func TestHslCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Hsl(tt.hsl[0], tt.hsl[1], tt.hsl[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Hsl(%v) => (%v), want %v (delta %v)", i, tt.hsl, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Hsl(%v) => (%v), want %v", i, tt.hsl, c, tt.c)
 		}
 	}
 }
@@ -151,8 +141,8 @@ func TestHslCreation(t *testing.T) {
 func TestHslConversion(t *testing.T) {
 	for i, tt := range vals {
 		h, s, l := tt.c.Hsl()
-		if !almosteq(h, tt.hsl[0]) || !almosteq(s, tt.hsl[1]) || !almosteq(l, tt.hsl[2]) {
-			t.Errorf("%v. %v.Hsl() => (%v), want %v (delta %v)", i, tt.c, []float64{h, s, l}, tt.hsl, delta)
+		if !near(h, tt.hsl[0], exactDelta) || !near(s, tt.hsl[1], exactDelta) || !near(l, tt.hsl[2], exactDelta) {
+			t.Errorf("%v. %v.Hsl() => (%v), want %v", i, tt.c, []float64{h, s, l}, tt.hsl)
 		}
 	}
 }
@@ -163,8 +153,8 @@ func TestHslConversion(t *testing.T) {
 func TestHexCreation(t *testing.T) {
 	for i, tt := range vals {
 		c, err := Hex(tt.hex)
-		if err != nil || !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Hex(%v) => (%v), want %v (delta %v)", i, tt.hex, c, tt.c, delta)
+		if err != nil || c != rgb255Color(tt.rgb255) {
+			t.Errorf("%v. Hex(%v) => (%v), want %v", i, tt.hex, c, rgb255Color(tt.rgb255))
 		}
 	}
 }
@@ -172,8 +162,8 @@ func TestHexCreation(t *testing.T) {
 func TestHEXCreation(t *testing.T) {
 	for i, tt := range vals {
 		c, err := Hex(strings.ToUpper(tt.hex))
-		if err != nil || !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. HEX(%v) => (%v), want %v (delta %v)", i, strings.ToUpper(tt.hex), c, tt.c, delta)
+		if err != nil || c != rgb255Color(tt.rgb255) {
+			t.Errorf("%v. HEX(%v) => (%v), want %v", i, strings.ToUpper(tt.hex), c, rgb255Color(tt.rgb255))
 		}
 	}
 }
@@ -181,8 +171,8 @@ func TestHEXCreation(t *testing.T) {
 func TestShortHexCreation(t *testing.T) {
 	for i, tt := range shorthexvals {
 		c, err := Hex(tt.hex)
-		if err != nil || !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Hex(%v) => (%v), want %v (delta %v)", i, tt.hex, c, tt.c, delta)
+		if err != nil || !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Hex(%v) => (%v), want %v", i, tt.hex, c, tt.c)
 		}
 	}
 }
@@ -190,8 +180,8 @@ func TestShortHexCreation(t *testing.T) {
 func TestShortHEXCreation(t *testing.T) {
 	for i, tt := range shorthexvals {
 		c, err := Hex(strings.ToUpper(tt.hex))
-		if err != nil || !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Hex(%v) => (%v), want %v (delta %v)", i, strings.ToUpper(tt.hex), c, tt.c, delta)
+		if err != nil || !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Hex(%v) => (%v), want %v", i, strings.ToUpper(tt.hex), c, tt.c)
 		}
 	}
 }
@@ -200,7 +190,7 @@ func TestHexConversion(t *testing.T) {
 	for i, tt := range vals {
 		hex := tt.c.Hex()
 		if hex != tt.hex {
-			t.Errorf("%v. %v.Hex() => (%v), want %v (delta %v)", i, tt.c, hex, tt.hex, delta)
+			t.Errorf("%v. %v.Hex() => (%v), want %v", i, tt.c, hex, tt.hex)
 		}
 	}
 }
@@ -218,30 +208,22 @@ func BenchmarkHex(b *testing.B) {
 //////////////
 
 // LinearRgb itself is implicitly tested by XYZ conversions below (they use it).
-// So what we do here is just test that the FastLinearRgb approximation is "good enough"
+// So what we do here is just test that the FastLinearRgb approximations stay
+// within their measured worst error, which is at black: the approximations do
+// not follow sRGB's linear segment near zero.
 func TestFastLinearRgb(t *testing.T) {
-	const eps = 6.0 / 255.0 // We want that "within 6 RGB values total" is "good enough".
+	const linearizeEps = 0.0034   // 0.84/255
+	const delinearizeEps = 0.0049 // 1.24/255
 
-	for r := 0.0; r < 256.0; r++ {
-		for g := 0.0; g < 256.0; g++ {
-			for b := 0.0; b < 256.0; b++ {
-				c := Color{r / 255.0, g / 255.0, b / 255.0}
-				r_want, g_want, b_want := c.LinearRgb()
-				r_appr, g_appr, b_appr := c.FastLinearRgb()
-				dr, dg, db := math.Abs(r_want-r_appr), math.Abs(g_want-g_appr), math.Abs(b_want-b_appr)
-				if dr+dg+db > eps {
-					t.Errorf("FastLinearRgb not precise enough for %v: differences are (%v, %v, %v), allowed total difference is %v", c, dr, dg, db, eps)
-					return
-				}
-
-				c_want := LinearRgb(r/255.0, g/255.0, b/255.0)
-				c_appr := FastLinearRgb(r/255.0, g/255.0, b/255.0)
-				dr, dg, db = math.Abs(c_want.R-c_appr.R), math.Abs(c_want.G-c_appr.G), math.Abs(c_want.B-c_appr.B)
-				if dr+dg+db > eps {
-					t.Errorf("FastLinearRgb not precise enough for (%v, %v, %v): differences are (%v, %v, %v), allowed total difference is %v", r, g, b, dr, dg, db, eps)
-					return
-				}
-			}
+	for i := 0; i <= 255; i++ {
+		v := float64(i) / 255
+		want, _, _ := Color{v, v, v}.LinearRgb()
+		got, _, _ := Color{v, v, v}.FastLinearRgb()
+		if !near(got, want, linearizeEps) {
+			t.Errorf("Color{%v, %v, %v}.FastLinearRgb() = %v, want %v within %v", v, v, v, got, want, linearizeEps)
+		}
+		if got, want := FastLinearRgb(v, v, v), LinearRgb(v, v, v); !nearColor(got, want, delinearizeEps) {
+			t.Errorf("FastLinearRgb(%v, %v, %v) = %v, want %v within %v", v, v, v, got, want, delinearizeEps)
 		}
 	}
 }
@@ -286,8 +268,8 @@ func BenchmarkFastLinearToColor(bench *testing.B) {
 func TestXyzCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Xyz(tt.xyz[0], tt.xyz[1], tt.xyz[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Xyz(%v) => (%v), want %v (delta %v)", i, tt.xyz, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Xyz(%v) => (%v), want %v", i, tt.xyz, c, tt.c)
 		}
 	}
 }
@@ -295,8 +277,8 @@ func TestXyzCreation(t *testing.T) {
 func TestXyzConversion(t *testing.T) {
 	for i, tt := range vals {
 		x, y, z := tt.c.Xyz()
-		if !almosteq(x, tt.xyz[0]) || !almosteq(y, tt.xyz[1]) || !almosteq(z, tt.xyz[2]) {
-			t.Errorf("%v. %v.Xyz() => (%v), want %v (delta %v)", i, tt.c, [3]float64{x, y, z}, tt.xyz, delta)
+		if !near(x, tt.xyz[0], exactDelta) || !near(y, tt.xyz[1], exactDelta) || !near(z, tt.xyz[2], exactDelta) {
+			t.Errorf("%v. %v.Xyz() => (%v), want %v", i, tt.c, [3]float64{x, y, z}, tt.xyz)
 		}
 	}
 }
@@ -306,8 +288,8 @@ func TestXyzConversion(t *testing.T) {
 func TestXyyCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Xyy(tt.xyy[0], tt.xyy[1], tt.xyy[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Xyy(%v) => (%v), want %v (delta %v)", i, tt.xyy, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Xyy(%v) => (%v), want %v", i, tt.xyy, c, tt.c)
 		}
 	}
 }
@@ -315,8 +297,8 @@ func TestXyyCreation(t *testing.T) {
 func TestXyyConversion(t *testing.T) {
 	for i, tt := range vals {
 		x, y, Y := tt.c.Xyy()
-		if !almosteq(x, tt.xyy[0]) || !almosteq(y, tt.xyy[1]) || !almosteq(Y, tt.xyy[2]) {
-			t.Errorf("%v. %v.Xyy() => (%v), want %v (delta %v)", i, tt.c, [3]float64{x, y, Y}, tt.xyy, delta)
+		if !near(x, tt.xyy[0], exactDelta) || !near(y, tt.xyy[1], exactDelta) || !near(Y, tt.xyy[2], exactDelta) {
+			t.Errorf("%v. %v.Xyy() => (%v), want %v", i, tt.c, [3]float64{x, y, Y}, tt.xyy)
 		}
 	}
 }
@@ -326,8 +308,8 @@ func TestXyyConversion(t *testing.T) {
 func TestLabCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Lab(tt.lab[0], tt.lab[1], tt.lab[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Lab(%v) => (%v), want %v (delta %v)", i, tt.lab, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Lab(%v) => (%v), want %v", i, tt.lab, c, tt.c)
 		}
 	}
 }
@@ -335,8 +317,8 @@ func TestLabCreation(t *testing.T) {
 func TestLabConversion(t *testing.T) {
 	for i, tt := range vals {
 		l, a, b := tt.c.Lab()
-		if !almosteq(l, tt.lab[0]) || !almosteq(a, tt.lab[1]) || !almosteq(b, tt.lab[2]) {
-			t.Errorf("%v. %v.Lab() => (%v), want %v (delta %v)", i, tt.c, [3]float64{l, a, b}, tt.lab, delta)
+		if !near(l, tt.lab[0], exactDelta) || !near(a, tt.lab[1], exactDelta) || !near(b, tt.lab[2], exactDelta) {
+			t.Errorf("%v. %v.Lab() => (%v), want %v", i, tt.c, [3]float64{l, a, b}, tt.lab)
 		}
 	}
 }
@@ -344,8 +326,8 @@ func TestLabConversion(t *testing.T) {
 func TestLabWhiteRefCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := LabWhiteRef(tt.lab50[0], tt.lab50[1], tt.lab50[2], D50)
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. LabWhiteRef(%v, D50) => (%v), want %v (delta %v)", i, tt.lab50, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. LabWhiteRef(%v, D50) => (%v), want %v", i, tt.lab50, c, tt.c)
 		}
 	}
 }
@@ -353,8 +335,8 @@ func TestLabWhiteRefCreation(t *testing.T) {
 func TestLabWhiteRefConversion(t *testing.T) {
 	for i, tt := range vals {
 		l, a, b := tt.c.LabWhiteRef(D50)
-		if !almosteq(l, tt.lab50[0]) || !almosteq(a, tt.lab50[1]) || !almosteq(b, tt.lab50[2]) {
-			t.Errorf("%v. %v.LabWhiteRef(D50) => (%v), want %v (delta %v)", i, tt.c, [3]float64{l, a, b}, tt.lab50, delta)
+		if !near(l, tt.lab50[0], exactDelta) || !near(a, tt.lab50[1], exactDelta) || !near(b, tt.lab50[2], exactDelta) {
+			t.Errorf("%v. %v.LabWhiteRef(D50) => (%v), want %v", i, tt.c, [3]float64{l, a, b}, tt.lab50)
 		}
 	}
 }
@@ -364,8 +346,8 @@ func TestLabWhiteRefConversion(t *testing.T) {
 func TestLuvCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Luv(tt.luv[0], tt.luv[1], tt.luv[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Luv(%v) => (%v), want %v (delta %v)", i, tt.luv, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Luv(%v) => (%v), want %v", i, tt.luv, c, tt.c)
 		}
 	}
 }
@@ -373,8 +355,8 @@ func TestLuvCreation(t *testing.T) {
 func TestLuvConversion(t *testing.T) {
 	for i, tt := range vals {
 		l, u, v := tt.c.Luv()
-		if !almosteq(l, tt.luv[0]) || !almosteq(u, tt.luv[1]) || !almosteq(v, tt.luv[2]) {
-			t.Errorf("%v. %v.Luv() => (%v), want %v (delta %v)", i, tt.c, [3]float64{l, u, v}, tt.luv, delta)
+		if !near(l, tt.luv[0], exactDelta) || !near(u, tt.luv[1], exactDelta) || !near(v, tt.luv[2], exactDelta) {
+			t.Errorf("%v. %v.Luv() => (%v), want %v", i, tt.c, [3]float64{l, u, v}, tt.luv)
 		}
 	}
 }
@@ -382,8 +364,8 @@ func TestLuvConversion(t *testing.T) {
 func TestLuvWhiteRefCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := LuvWhiteRef(tt.luv50[0], tt.luv50[1], tt.luv50[2], D50)
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. LuvWhiteRef(%v, D50) => (%v), want %v (delta %v)", i, tt.luv50, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. LuvWhiteRef(%v, D50) => (%v), want %v", i, tt.luv50, c, tt.c)
 		}
 	}
 }
@@ -391,8 +373,8 @@ func TestLuvWhiteRefCreation(t *testing.T) {
 func TestLuvWhiteRefConversion(t *testing.T) {
 	for i, tt := range vals {
 		l, u, v := tt.c.LuvWhiteRef(D50)
-		if !almosteq(l, tt.luv50[0]) || !almosteq(u, tt.luv50[1]) || !almosteq(v, tt.luv50[2]) {
-			t.Errorf("%v. %v.LuvWhiteRef(D50) => (%v), want %v (delta %v)", i, tt.c, [3]float64{l, u, v}, tt.luv50, delta)
+		if !near(l, tt.luv50[0], exactDelta) || !near(u, tt.luv50[1], exactDelta) || !near(v, tt.luv50[2], exactDelta) {
+			t.Errorf("%v. %v.LuvWhiteRef(D50) => (%v), want %v", i, tt.c, [3]float64{l, u, v}, tt.luv50)
 		}
 	}
 }
@@ -403,8 +385,8 @@ func TestLuvWhiteRefConversion(t *testing.T) {
 func TestHclCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := Hcl(tt.hcl[0], tt.hcl[1], tt.hcl[2])
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. Hcl(%v) => (%v), want %v (delta %v)", i, tt.hcl, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. Hcl(%v) => (%v), want %v", i, tt.hcl, c, tt.c)
 		}
 	}
 }
@@ -412,8 +394,8 @@ func TestHclCreation(t *testing.T) {
 func TestHclConversion(t *testing.T) {
 	for i, tt := range vals {
 		h, c, l := tt.c.Hcl()
-		if !almosteq(h, tt.hcl[0]) || !almosteq(c, tt.hcl[1]) || !almosteq(l, tt.hcl[2]) {
-			t.Errorf("%v. %v.Hcl() => (%v), want %v (delta %v)", i, tt.c, [3]float64{h, c, l}, tt.hcl, delta)
+		if !near(h, tt.hcl[0], exactDelta) || !near(c, tt.hcl[1], exactDelta) || !near(l, tt.hcl[2], exactDelta) {
+			t.Errorf("%v. %v.Hcl() => (%v), want %v", i, tt.c, [3]float64{h, c, l}, tt.hcl)
 		}
 	}
 }
@@ -421,8 +403,8 @@ func TestHclConversion(t *testing.T) {
 func TestHclWhiteRefCreation(t *testing.T) {
 	for i, tt := range vals {
 		c := HclWhiteRef(tt.hcl50[0], tt.hcl50[1], tt.hcl50[2], D50)
-		if !c.AlmostEqualRgb(tt.c) {
-			t.Errorf("%v. HclWhiteRef(%v, D50) => (%v), want %v (delta %v)", i, tt.hcl50, c, tt.c, delta)
+		if !nearColor(c, tt.c, exactDelta) {
+			t.Errorf("%v. HclWhiteRef(%v, D50) => (%v), want %v", i, tt.hcl50, c, tt.c)
 		}
 	}
 }
@@ -430,8 +412,8 @@ func TestHclWhiteRefCreation(t *testing.T) {
 func TestHclWhiteRefConversion(t *testing.T) {
 	for i, tt := range vals {
 		h, c, l := tt.c.HclWhiteRef(D50)
-		if !almosteq(h, tt.hcl50[0]) || !almosteq(c, tt.hcl50[1]) || !almosteq(l, tt.hcl50[2]) {
-			t.Errorf("%v. %v.HclWhiteRef(D50) => (%v), want %v (delta %v)", i, tt.c, [3]float64{h, c, l}, tt.hcl50, delta)
+		if !near(h, tt.hcl50[0], exactDelta) || !near(c, tt.hcl50[1], exactDelta) || !near(l, tt.hcl50[2], exactDelta) {
+			t.Errorf("%v. %v.HclWhiteRef(D50) => (%v), want %v", i, tt.c, [3]float64{h, c, l}, tt.hcl50)
 		}
 	}
 }
@@ -439,55 +421,56 @@ func TestHclWhiteRefConversion(t *testing.T) {
 // / Oklab ///
 // ///////////
 
+// Computed with ColorAide 8.17.4 (https://facelessuser.github.io/coloraide/).
 func TestRgbToOkLab(t *testing.T) {
 	for i, tCase := range []struct {
 		R, G, B float64
 		l, a, b float64
 	}{
-		{1, 1, 1, 1.000, 0.000, 0.000},            // white
-		{1, 0, 0, 0.627955, 0.224863, 0.125846},   // red
-		{0, 1, 0, 0.86644, -0.233888, 0.179498},   // lime
-		{0, 0, 1, 0.452014, -0.032457, -0.311528}, // blue
-		{0, 1, 1, 0.905399, -0.149444, -0.039398}, // cyan
-		{1, 0, 1, 0.701674, 0.274566, -0.169156},  // magenta
-		{1, 1, 0, 0.967983, -0.071369, 0.198570},  // yellow
-		{0, 0, 0, 0.000000, 0.000000, 0.000000},   // black
+		{1, 1, 1, 1, 0, 0}, // white
+		{1, 0, 0, 0.6279553639214311, 0.22486306842627418, 0.125846277330585},      // red
+		{0, 1, 0, 0.8664396175234368, -0.23388758093655793, 0.1794984451609376},    // lime
+		{0, 0, 1, 0.4520137181744236, -0.032456975170797375, -0.3115281656775778},  // blue
+		{0, 1, 1, 0.9053992360133607, -0.14944394350822837, -0.039398192151822164}, // cyan
+		{1, 0, 1, 0.701673859101741, 0.274566305727563, -0.16915608446137864},      // magenta
+		{1, 1, 0, 0.9679827267927988, -0.0713690829182364, 0.19856971763168108},    // yellow
+		{0, 0, 0, 0, 0, 0}, // black
 	} {
 		l, a, b := XyzToOkLab(LinearRgb(tCase.R, tCase.G, tCase.B).Xyz())
-		if !almosteq(l, tCase.l) {
+		if !near(l, tCase.l, exactDelta) {
 			t.Errorf("%v. RgbToOklab => (%v), want %v (l)", i, l, tCase.l)
 		}
-		if !almosteq(a, tCase.a) {
+		if !near(a, tCase.a, exactDelta) {
 			t.Errorf("%v. RgbToOklab => (%v), want %v (a)", i, a, tCase.a)
 		}
-		if !almosteq(b, tCase.b) {
+		if !near(b, tCase.b, exactDelta) {
 			t.Errorf("%v. RgbToOklab => (%v), want %v (b)", i, b, tCase.b)
 		}
 	}
 }
 
-// https://bottosson.github.io/posts/oklab/#table-of-example-xyz-and-oklab-pairs
+// The example pairs at https://bottosson.github.io/posts/oklab/#table-of-example-xyz-and-oklab-pairs
+// give OkLab to 3 decimals. The full precision values are from ColorAide 8.17.4.
 var xyzOklabPairs = []struct {
-	x, y, z float64
-	l, a, b float64
+	x, y, z  float64
+	ottosson [3]float64
+	l, a, b  float64
 }{
-	{0.950, 1.000, 1.089, 1.000, 0.000, 0.000},
-	{1.000, 0.000, 0.000, 0.450, 1.236, -0.019},
-	{0.000, 1.000, 0.000, 0.922, -0.671, 0.263},
-	{0.000, 0.000, 1.000, 0.153, -1.415, -0.449},
+	{0.950, 1.000, 1.089, [3]float64{1.000, 0.000, 0.000}, 0.9999698724958751, -0.00023625776981961444, 8.154893048950562e-06},
+	{1.000, 0.000, 0.000, [3]float64{0.450, 1.236, -0.019}, 0.44993670717466966, 1.2357583799754632, -0.018981916810331845},
+	{0.000, 1.000, 0.000, [3]float64{0.922, -0.671, 0.263}, 0.9218156890775832, -0.671211275181705, 0.26340027916664455},
+	{0.000, 0.000, 1.000, [3]float64{0.153, -1.415, -0.449}, 0.15259691129845737, -1.4150876020499517, -0.4488189838639358},
 }
 
 func TestXyzToOkLab(t *testing.T) {
 	for i, tCase := range xyzOklabPairs {
 		l, a, b := XyzToOkLab(tCase.x, tCase.y, tCase.z)
-		if !almosteq(l, tCase.l) {
-			t.Errorf("%v. XyzToOklab => (%v), want %v (l)", i, l, tCase.l)
+		if !near(l, tCase.l, exactDelta) || !near(a, tCase.a, exactDelta) || !near(b, tCase.b, exactDelta) {
+			t.Errorf("%v. XyzToOkLab => (%v, %v, %v), want (%v, %v, %v)", i, l, a, b, tCase.l, tCase.a, tCase.b)
 		}
-		if !almosteq(a, tCase.a) {
-			t.Errorf("%v. XyzToOklab => (%v), want %v (a)", i, a, tCase.a)
-		}
-		if !almosteq(b, tCase.b) {
-			t.Errorf("%v. XyzToOklab => (%v), want %v (b)", i, b, tCase.b)
+		// Half a unit in the last of the 3 decimals.
+		if o := tCase.ottosson; !near(l, o[0], 5e-4) || !near(a, o[1], 5e-4) || !near(b, o[2], 5e-4) {
+			t.Errorf("%v. XyzToOkLab => (%v, %v, %v), want %v to 3 decimals", i, l, a, b, o)
 		}
 	}
 }
@@ -516,25 +499,27 @@ func TestOkLabRoundTrip(t *testing.T) {
 func TestOklabToXyz(t *testing.T) {
 	for i, tCase := range xyzOklabPairs {
 		x, y, z := OkLabToXyz(tCase.l, tCase.a, tCase.b)
-		if !almosteq(x, tCase.x) {
+		if !near(x, tCase.x, exactDelta) {
 			t.Errorf("%v. OklabToXyz => (%v), want %v (x)", i, x, tCase.x)
 		}
-		if !almosteq(y, tCase.y) {
+		if !near(y, tCase.y, exactDelta) {
 			t.Errorf("%v. OklabToXyz => (%v), want %v (y)", i, y, tCase.y)
 		}
-		if !almosteq(z, tCase.z) {
+		if !near(z, tCase.z, exactDelta) {
 			t.Errorf("%v. OklabToXyz => (%v), want %v (z)", i, z, tCase.z)
 		}
 	}
 }
 
+// The OkLch values are the exact polar form of the OkLab values: c = hypot(a, b)
+// and h = atan2(b, a) in degrees, computed with Python's math module.
 var OkPairs = []struct {
 	lab [3]float64
 	lch [3]float64
 }{
 	{
-		[3]float64{55.0, 0.17, -0.14},   // oklab
-		[3]float64{55.0, 0.22, 320.528}, // oklch
+		[3]float64{55.0, 0.17, -0.14},                            // oklab
+		[3]float64{55.0, 0.22022715545545243, 320.5275401516562}, // oklch
 	},
 	{
 		[3]float64{90.0, 0.32, 0.00}, // oklab
@@ -549,15 +534,15 @@ var OkPairs = []struct {
 func TestOkLabToOkLch(t *testing.T) {
 	for i, tc := range OkPairs {
 		l, c, h := OkLabToOkLch(tc.lab[0], tc.lab[1], tc.lab[2])
-		if !almosteq(l, tc.lch[0]) {
+		if !near(l, tc.lch[0], exactDelta) {
 			t.Errorf("%d. l returned %v, expected %v", i, l, tc.lch[0])
 		}
 
-		if !almosteq(c, tc.lch[1]) {
+		if !near(c, tc.lch[1], exactDelta) {
 			t.Errorf("%d. c returned %v, expected %v", i, c, tc.lch[1])
 		}
 
-		if !almosteq(h, tc.lch[2]) {
+		if !near(h, tc.lch[2], exactDelta) {
 			t.Errorf("%d. h returned %v, expected %v", i, h, tc.lch[2])
 		}
 	}
@@ -566,15 +551,15 @@ func TestOkLabToOkLch(t *testing.T) {
 func TestOkLchToOkLab(t *testing.T) {
 	for i, tc := range OkPairs {
 		l, a, b := OkLchToOkLab(tc.lch[0], tc.lch[1], tc.lch[2])
-		if !almosteq(l, tc.lab[0]) {
+		if !near(l, tc.lab[0], exactDelta) {
 			t.Errorf("%d. l returned %v, expected %v", i, l, tc.lab[0])
 		}
 
-		if !almosteq(a, tc.lab[1]) {
+		if !near(a, tc.lab[1], exactDelta) {
 			t.Errorf("%d. a returned %v, expected %v", i, a, tc.lab[1])
 		}
 
-		if !almosteq(b, tc.lab[2]) {
+		if !near(b, tc.lab[2], exactDelta) {
 			t.Errorf("%d. b returned %v, expected %v", i, b, tc.lab[2])
 		}
 	}
@@ -583,7 +568,10 @@ func TestOkLchToOkLab(t *testing.T) {
 /// Test distances ///
 //////////////////////
 
-// Ground-truth from http://www.brucelindbloom.com/index.html?ColorDifferenceCalcHelp.html
+// Computed with colour-science 0.4.7. These match the calculator at
+// http://www.brucelindbloom.com/index.html?ColorDifferenceCalcHelp.html to the
+// 8 decimals it shows, except the last pair, where its CIE76 and CIE94 values
+// are off by about 1e-6.
 var dists = []struct {
 	c1  Color
 	c2  Color
@@ -594,21 +582,21 @@ var dists = []struct {
 	{Color{1.0, 1.0, 1.0}, Color{1.0, 1.0, 1.0}, 0.0, 0.0, 0.0},
 	{Color{0.0, 0.0, 0.0}, Color{0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
 
-	// Just pairs of values of the table way above.
-	{Lab(1.000000, 0.000000, 0.000000), Lab(0.931390, -0.353319, -0.108946), 0.37604638, 0.37604638, 0.23528129},
-	{Lab(0.720892, 0.651673, -0.422133), Lab(0.977637, -0.165795, 0.602017), 1.33531088, 0.65466377, 0.75175896},
-	{Lab(0.590453, 0.332846, -0.637099), Lab(0.681085, 0.483884, 0.228328), 0.88317072, 0.42541075, 0.37688153},
-	{Lab(0.906026, -0.600870, 0.498993), Lab(0.533890, 0.000000, 0.000000), 0.86517280, 0.41038323, 0.39960503},
-	{Lab(0.911132, -0.480875, -0.141312), Lab(0.603242, 0.982343, -0.608249), 1.56647162, 0.87431457, 0.57983482},
-	{Lab(0.971393, -0.215537, 0.944780), Lab(0.322970, 0.791875, -1.078602), 2.35146891, 1.11858192, 1.03426977},
-	{Lab(0.877347, -0.861827, 0.831793), Lab(0.532408, 0.800925, 0.672032), 1.70565338, 0.68800270, 0.86608245},
+	// Lab values from an older version of the table above.
+	{Lab(1.000000, 0.000000, 0.000000), Lab(0.931390, -0.353319, -0.108946), 0.3760463784920684, 0.3760463784920684, 0.23528129011008392},
+	{Lab(0.720892, 0.651673, -0.422133), Lab(0.977637, -0.165795, 0.602017), 1.3353108808622056, 0.6546637749850668, 0.7517589635652258},
+	{Lab(0.590453, 0.332846, -0.637099), Lab(0.681085, 0.483884, 0.228328), 0.8831707248301428, 0.42541074998716033, 0.3768815349185327},
+	{Lab(0.906026, -0.600870, 0.498993), Lab(0.533890, 0.000000, 0.000000), 0.8651727997602561, 0.4103832309397247, 0.39960503087414856},
+	{Lab(0.911132, -0.480875, -0.141312), Lab(0.603242, 0.982343, -0.608249), 1.5664716178702378, 0.8743145667396172, 0.5798348213184311},
+	{Lab(0.971393, -0.215537, 0.944780), Lab(0.322970, 0.791875, -1.078602), 2.351468911679889, 1.1185819154389847, 1.0342697740917557},
+	{Lab(0.877347, -0.861827, 0.831793), Lab(0.532408, 0.800925, 0.672032), 1.7056525743380448, 0.6880006949046669, 0.8660824482458845},
 }
 
 func TestLabDistance(t *testing.T) {
 	for i, tt := range dists {
 		d := tt.c1.DistanceCIE76(tt.c2)
-		if !almosteq(d, tt.d76) {
-			t.Errorf("%v. %v.DistanceCIE76(%v) => (%v), want %v (delta %v)", i, tt.c1, tt.c2, d, tt.d76, delta)
+		if !near(d, tt.d76, exactDelta) {
+			t.Errorf("%v. %v.DistanceCIE76(%v) => (%v), want %v", i, tt.c1, tt.c2, d, tt.d76)
 		}
 	}
 }
@@ -616,8 +604,8 @@ func TestLabDistance(t *testing.T) {
 func TestCIE94Distance(t *testing.T) {
 	for i, tt := range dists {
 		d := tt.c1.DistanceCIE94(tt.c2)
-		if !almosteq(d, tt.d94) {
-			t.Errorf("%v. %v.DistanceCIE94(%v) => (%v), want %v (delta %v)", i, tt.c1, tt.c2, d, tt.d94, delta)
+		if !near(d, tt.d94, exactDelta) {
+			t.Errorf("%v. %v.DistanceCIE94(%v) => (%v), want %v", i, tt.c1, tt.c2, d, tt.d94)
 		}
 	}
 }
@@ -625,8 +613,8 @@ func TestCIE94Distance(t *testing.T) {
 func TestCIEDE2000Distance(t *testing.T) {
 	for i, tt := range dists {
 		d := tt.c1.DistanceCIEDE2000(tt.c2)
-		if !almosteq(d, tt.d00) {
-			t.Errorf("%v. %v.DistanceCIEDE2000(%v) => (%v), want %v (delta %v)", i, tt.c1, tt.c2, d, tt.d00, delta)
+		if !near(d, tt.d00, exactDelta) {
+			t.Errorf("%v. %v.DistanceCIEDE2000(%v) => (%v), want %v", i, tt.c1, tt.c2, d, tt.d00)
 		}
 	}
 }
@@ -810,14 +798,14 @@ func TestInterpolation(t *testing.T) {
 	// Forward
 	for i, tt := range anglevals {
 		res := interp_angle(tt.a0, tt.a1, tt.t)
-		if !almosteq_eps(res, tt.at, 1e-15) {
+		if !near(res, tt.at, exactDelta) {
 			t.Errorf("%v. interp_angle(%v, %v, %v) => (%v), want %v", i, tt.a0, tt.a1, tt.t, res, tt.at)
 		}
 	}
 	// Backward
 	for i, tt := range anglevals {
 		res := interp_angle(tt.a1, tt.a0, 1.0-tt.t)
-		if !almosteq_eps(res, tt.at, 1e-15) {
+		if !near(res, tt.at, exactDelta) {
 			t.Errorf("%v. interp_angle(%v, %v, %v) => (%v), want %v", i, tt.a1, tt.a0, 1.0-tt.t, res, tt.at)
 		}
 	}
