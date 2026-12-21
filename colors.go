@@ -57,11 +57,15 @@ func (col Color) values() (float64, float64, float64) {
 // This is the tolerance used when comparing colors using AlmostEqualRgb.
 const Delta = 1.0 / 255.0
 
-// This is the default reference white point.
-var D65 = [3]float64{0.95047, 1.00000, 1.08883}
+// D65 is the default reference white point. It is derived from the chromaticity
+// (x=0.3127, y=0.3290) that the sRGB standard specifies, so that sRGB white,
+// and every gray, has zero chroma in Lab, Luv and their cylindrical forms.
+// This matches CSS Color Level 4.
+var D65 = [3]float64{0.3127 / 0.3290, 1.0, (1.0 - 0.3127 - 0.3290) / 0.3290}
 
-// And another one.
-var D50 = [3]float64{0.96422, 1.00000, 0.82521}
+// D50 is the reference white of the D50-based color spaces, derived from the
+// chromaticity (x=0.3457, y=0.3585) used by CSS Color Level 4.
+var D50 = [3]float64{0.3457 / 0.3585, 1.0, (1.0 - 0.3457 - 0.3585) / 0.3585}
 
 // Checks whether the color exists in RGB space, i.e. all values are in [0..1]
 func (c Color) IsValid() bool {

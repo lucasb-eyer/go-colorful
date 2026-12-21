@@ -11,6 +11,7 @@ but only releases after v1.0.3 properly adhere to it.
 - The exported constant `LAB_DELTA`, which was only used internally by the soft palette generator (#97).
 ### Fixed
 - `SoftPaletteEx` with a `CheckColor` constraint now moves a mean whose average falls outside the constraint to the closest sample in its cluster, and reseeds empty clusters. Before, both were silently skipped and the mean stayed where it was (#97).
+- `D65` and `D50` now use the CSS Color 4 / sRGB chromaticities, matching the sRGB and Bradford matrices. Grays now have zero chroma in Lab, Luv, Hcl and LuvLCh, and all Lab/Luv values shift slightly.
 
 ## [1.4.1] - 2026-08-02
 ### Fixed
