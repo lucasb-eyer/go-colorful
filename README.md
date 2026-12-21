@@ -403,7 +403,8 @@ l, a, b := c.LabWhiteRef(colorful.D50)
 The type `HexColor` makes it easy to store colors as strings in a database. It
 implements the [https://godoc.org/database/sql#Scanner](database/sql.Scanner)
 and [database/sql/driver.Value](https://godoc.org/database/sql/driver.Value)
-interfaces which provide automatic type conversion.
+interfaces which provide automatic type conversion. These methods are not
+built on TinyGo or js/wasm.
 
 Example:
 
