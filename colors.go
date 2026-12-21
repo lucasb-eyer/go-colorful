@@ -463,15 +463,17 @@ func (col Color) LinearRgb() (r, g, b float64) {
 	return
 }
 
-// A much faster and still quite precise linearization using a 6th-order Taylor approximation.
-// See the accompanying Jupyter notebook for derivation of the constants.
+// linearize_fast approximates linearize with a polynomial of degree 4 that
+// minimizes the largest error, which is 0.024/255. doc/fast_linear_fit.py
+// derives the coefficients. Near black, sRGB is linear, so that segment is
+// computed exactly.
 func linearize_fast(v float64) float64 {
-	v1 := v - 0.5
-	v2 := v1 * v1
-	v3 := v2 * v1
-	v4 := v2 * v2
-	// v5 := v3*v2
-	return -0.248750514614486 + 0.925583310193438*v + 1.16740237321695*v2 + 0.280457026598666*v3 - 0.0757991963780179*v4 //+ 0.0437040411548932*v5
+	if v <= 0.04045 {
+		return v / 12.92
+	}
+	x := v - 0.520225
+	x2 := x * x
+	return (0.23320205210776598 + 0.9722759774792378*x) + x2*((1.1863062729912843+0.2885539561986297*x)+x2*-0.08880737285385383)
 }
 
 // FastLinearRgb is much faster than and almost as accurate as LinearRgb.
@@ -495,31 +497,27 @@ func LinearRgb(r, g, b float64) Color {
 	return Color{delinearize(r), delinearize(g), delinearize(b)}
 }
 
+// delinearize_fast approximates delinearize with three polynomials of degree
+// 5 that minimize the largest error, which is 0.039/255. doc/fast_linear_fit.py
+// derives the coefficients. Near black, sRGB is linear, so that segment is
+// computed exactly.
 func delinearize_fast(v float64) float64 {
-	// This function (fractional root) is much harder to linearize, so we need to split.
-	if v > 0.2 {
-		v1 := v - 0.6
-		v2 := v1 * v1
-		v3 := v2 * v1
-		v4 := v2 * v2
-		v5 := v3 * v2
-		return 0.442430344268235 + 0.592178981271708*v - 0.287864782562636*v2 + 0.253214392068985*v3 - 0.272557158129811*v4 + 0.325554383321718*v5
-	} else if v > 0.03 {
-		v1 := v - 0.115
-		v2 := v1 * v1
-		v3 := v2 * v1
-		v4 := v2 * v2
-		v5 := v3 * v2
-		return 0.194915592891669 + 1.55227076330229*v - 3.93691860257828*v2 + 18.0679839248761*v3 - 101.468750302746*v4 + 632.341487393927*v5
-	} else {
-		v1 := v - 0.015
-		v2 := v1 * v1
-		v3 := v2 * v1
-		v4 := v2 * v2
-		v5 := v3 * v2
-		// You can clearly see from the involved constants that the low-end is highly nonlinear.
-		return 0.0519565234928877 + 5.09316778537561*v - 99.0338180489702*v2 + 3484.52322764895*v3 - 150028.083412663*v4 + 7168008.42971613*v5
+	if v <= 0.0031308 {
+		return 12.92 * v
 	}
+	if v <= 0.03 {
+		x := v - 0.0165654
+		x2 := x * x
+		return (0.13598632852400017 + 4.852182500441601*x) + x2*((-74.81533461617752+1313.1667865303536*x)+x2*(-221941.32217016025+14344675.364030847*x))
+	}
+	if v <= 0.2 {
+		x := v - 0.115
+		x2 := x * x
+		return (0.3733153594484679 + 1.5583179025185965*x) + x2*((-3.6831348781460527+13.333935533169834*x)+x2*(-180.521918426624+1520.093864139579*x))
+	}
+	x := v - 0.6
+	x2 := x * x
+	return (0.7976389176890244 + 0.5931410757381813*x) + x2*((-0.27748766680377446+0.21832932376529054*x)+x2*(-0.4241174695550026+0.6353408964008362*x))
 }
 
 // FastLinearRgb is much faster than and almost as accurate as LinearRgb.
