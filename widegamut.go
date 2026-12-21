@@ -120,7 +120,7 @@ func (col Color) DisplayP3() (r, g, b float64) {
 }
 
 // BlendDisplayP3 blends two colors in the Display P3 color-space.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendDisplayP3(c2 Color, t float64) Color {
 	r1, g1, b1 := c1.DisplayP3()
 	r2, g2, b2 := c2.DisplayP3()
@@ -189,7 +189,7 @@ func (col Color) A98Rgb() (r, g, b float64) {
 }
 
 // BlendA98Rgb blends two colors in the A98 RGB color-space.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendA98Rgb(c2 Color, t float64) Color {
 	r1, g1, b1 := c1.A98Rgb()
 	r2, g2, b2 := c2.A98Rgb()
@@ -254,7 +254,7 @@ func (col Color) ProPhotoRgb() (r, g, b float64) {
 }
 
 // BlendProPhotoRgb blends two colors in the ProPhoto RGB color-space.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendProPhotoRgb(c2 Color, t float64) Color {
 	r1, g1, b1 := c1.ProPhotoRgb()
 	r2, g2, b2 := c2.ProPhotoRgb()
@@ -324,7 +324,7 @@ func (col Color) Rec2020() (r, g, b float64) {
 }
 
 // BlendRec2020 blends two colors in the Rec. 2020 color-space.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendRec2020(c2 Color, t float64) Color {
 	r1, g1, b1 := c1.Rec2020()
 	r2, g2, b2 := c2.Rec2020()
