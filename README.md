@@ -485,7 +485,7 @@ both with code and pretty pictures. Also note that this was somewhat covered abo
 A: Yes, they are.
 This library aims for correctness, readability, and modularity; it wasn't written with speed in mind.
 A large part of the slowness comes from these conversions going through `LinearRgb` which uses powers.
-I implemented a fast approximation to `LinearRgb` called `FastLinearRgb` by using polynomial approximations.
+`FastLinearRgb` is a fast approximation to `LinearRgb` that uses polynomials.
 The approximation is roughly 5x faster and off by at most 0.04/255,
 the major caveat being that if the input values are outside the range 0-1, accuracy drops dramatically.
 You can use these in your conversions as follows:
