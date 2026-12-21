@@ -843,3 +843,56 @@ func TestGraysAreNeutral(t *testing.T) {
 		}
 	}
 }
+
+// Hues on the axes and diagonals of the a/b plane must round-trip (#91).
+func TestCylindricalHueRoundTrip(t *testing.T) {
+	hueDiff := func(h1, h2 float64) float64 {
+		d := math.Abs(h1 - h2)
+		return math.Min(d, 360-d)
+	}
+	for _, hue := range []float64{0, 44, 45, 46, 90, 135, 180, 225, 270, 315} {
+		if h, c, l := Hcl(hue, 0.3, 0.6).Hcl(); hueDiff(h, hue) > exactDelta || math.Abs(c-0.3) > exactDelta || math.Abs(l-0.6) > exactDelta {
+			t.Errorf("Hcl(%v, 0.3, 0.6).Hcl() = (%v, %v, %v)", hue, h, c, l)
+		}
+		if l, c, h := LuvLCh(0.6, 0.3, hue).LuvLCh(); hueDiff(h, hue) > exactDelta || math.Abs(c-0.3) > exactDelta || math.Abs(l-0.6) > exactDelta {
+			t.Errorf("LuvLCh(0.6, 0.3, %v).LuvLCh() = (%v, %v, %v)", hue, l, c, h)
+		}
+		if l, c, h := OkLch(0.6, 0.1, hue).OkLch(); hueDiff(h, hue) > exactDelta || math.Abs(c-0.1) > exactDelta || math.Abs(l-0.6) > exactDelta {
+			t.Errorf("OkLch(0.6, 0.1, %v).OkLch() = (%v, %v, %v)", hue, l, c, h)
+		}
+	}
+}
+
+// Grays have no hue, and report hue 0 in every cylindrical space.
+func TestGrayHueIsZero(t *testing.T) {
+	for i := 0; i <= 255; i++ {
+		v := float64(i) / 255.0
+		gray := Color{v, v, v}
+		if h, _, _ := gray.Hcl(); h != 0 {
+			t.Errorf("%v.Hcl() hue == %v, want 0", gray, h)
+		}
+		if _, _, h := gray.LuvLCh(); h != 0 {
+			t.Errorf("%v.LuvLCh() hue == %v, want 0", gray, h)
+		}
+		if _, _, h := gray.OkLch(); h != 0 {
+			t.Errorf("%v.OkLch() hue == %v, want 0", gray, h)
+		}
+	}
+}
+
+// Blending from a gray must keep the other color's hue instead of sweeping
+// through hue 0. The blue is chosen so that every midpoint is inside the sRGB
+// gamut, since clamping would shift the hue.
+func TestBlendFromGrayKeepsHue(t *testing.T) {
+	blue, _ := Hex("#3366cc")
+	for _, gray := range []Color{{0, 0, 0}, {0.5, 0.5, 0.5}, {1, 1, 1}} {
+		h, _, _ := blue.Hcl()
+		if got, _, _ := gray.BlendHcl(blue, 0.5).Hcl(); math.Abs(got-h) > exactDelta {
+			t.Errorf("%v.BlendHcl(blue, 0.5) hue == %v, want %v", gray, got, h)
+		}
+		_, _, h = blue.OkLch()
+		if _, _, got := gray.BlendOkLch(blue, 0.5).OkLch(); math.Abs(got-h) > exactDelta {
+			t.Errorf("%v.BlendOkLch(blue, 0.5) hue == %v, want %v", gray, got, h)
+		}
+	}
+}
