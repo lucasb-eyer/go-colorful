@@ -8,12 +8,12 @@ import (
 // Reference values computed using the CSS Color Level 4 spec's conversion code.
 // Each entry maps an sRGB color to its representation in each wide-gamut space.
 var widegamutVals = []struct {
-	c        Color
-	displayP3  [3]float64
-	a98Rgb     [3]float64
-	proPhoto   [3]float64
-	rec2020    [3]float64
-	xyzD50     [3]float64
+	c         Color
+	displayP3 [3]float64
+	a98Rgb    [3]float64
+	proPhoto  [3]float64
+	rec2020   [3]float64
+	xyzD50    [3]float64
 }{
 	// White
 	{Color{1.0, 1.0, 1.0},
@@ -103,31 +103,31 @@ func TestBradfordRoundtrip(t *testing.T) {
 
 // D50ToD65 must equal the CSS Color 4 D50_to_D65 matrix that D65ToD50 already cites.
 func TestBradfordMatchesCSSColor4(t *testing.T) {
-	// CSS Color 4 D50_to_D65, https://www.w3.org/TR/css-color-4/#color-conversion-code
+	// CSS Color 4 D50_to_D65, https://drafts.csswg.org/css-color-4/conversions.js
 	want := [3][3]float64{
-		{0.9554734527042182, -0.023098536874261423, 0.06325964552894382},
-		{-0.028369706963208136, 1.0099954580058226, 0.021041398966943008},
-		{0.012314001688319899, -0.020507696433477912, 1.3303659366080753},
+		{0.955473421488075, -0.02309845494876471, 0.06325924320057072},
+		{-0.0283697093338637, 1.0099953980813041, 0.021041441191917323},
+		{0.012314014864481998, -0.020507649298898964, 1.330365926242124},
 	}
 	basis := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
 	for col := 0; col < 3; col++ {
 		xo, yo, zo := D50ToD65(basis[col][0], basis[col][1], basis[col][2])
 		got := [3]float64{xo, yo, zo}
 		for row := 0; row < 3; row++ {
-			if math.Abs(got[row]-want[row][col]) > 1e-12 {
+			if math.Abs(got[row]-want[row][col]) > exactDelta {
 				t.Errorf("D50ToD65[%d][%d] = %.16g, want %.16g", row, col, got[row], want[row][col])
 			}
 		}
 	}
 }
 
-// D50ToD65 must invert D65ToD50; the truncated legacy matrix drifts ~3e-4 off identity.
+// D50ToD65 must invert D65ToD50.
 func TestBradfordMutualInverse(t *testing.T) {
 	basis := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
 	for _, v := range basis {
 		x50, y50, z50 := D65ToD50(v[0], v[1], v[2])
 		x, y, z := D50ToD65(x50, y50, z50)
-		if math.Abs(x-v[0]) > 1e-6 || math.Abs(y-v[1]) > 1e-6 || math.Abs(z-v[2]) > 1e-6 {
+		if math.Abs(x-v[0]) > exactDelta || math.Abs(y-v[1]) > exactDelta || math.Abs(z-v[2]) > exactDelta {
 			t.Errorf("D65->D50->D65 of %v = (%v, %v, %v), want identity", v, x, y, z)
 		}
 	}
@@ -325,21 +325,13 @@ func TestBlendRec2020Endpoints(t *testing.T) {
 	}
 }
 
-/// XYZ D50 consistency with existing Lab D50 ///
-/////////////////////////////////////////////////
-// XyzD50 should produce values consistent with the existing D50 white point.
+/// XYZ D50 consistency with the D50 white point ///
+/////////////////////////////////////////////////////
 
+// sRGB white converted to XYZ D50 must land exactly on D50.
 func TestXyzD50ConsistentWithLabD50(t *testing.T) {
-	// Convert sRGB white to XYZ D50 and verify it matches the D50 white point
 	x, y, z := Color{1, 1, 1}.XyzD50()
-	if !almosteq(y, 1.0) {
-		t.Errorf("White XYZ D50 Y = %v, want 1.0", y)
-	}
-	// D50 white point ratios should be close to the defined D50 constant
-	if !almosteq_eps(x/y, D50[0]/D50[1], 0.005) {
-		t.Errorf("White XYZ D50 x/y = %v, want ~%v", x/y, D50[0]/D50[1])
-	}
-	if !almosteq_eps(z/y, D50[2]/D50[1], 0.005) {
-		t.Errorf("White XYZ D50 z/y = %v, want ~%v", z/y, D50[2]/D50[1])
+	if math.Abs(x-D50[0]) > exactDelta || math.Abs(y-D50[1]) > exactDelta || math.Abs(z-D50[2]) > exactDelta {
+		t.Errorf("White XyzD50() = (%v, %v, %v), want %v", x, y, z, D50)
 	}
 }
