@@ -500,7 +500,7 @@ func TestOkLabRoundTrip(t *testing.T) {
 				c := Color{float64(r) / 255, float64(g) / 255, float64(b) / 255}
 				l, a, bb := c.OkLab()
 				back := OkLab(l, a, bb)
-				if math.Abs(back.R-c.R) > 1e-12 || math.Abs(back.G-c.G) > 1e-12 || math.Abs(back.B-c.B) > 1e-12 {
+				if math.Abs(back.R-c.R) > exactDelta || math.Abs(back.G-c.G) > exactDelta || math.Abs(back.B-c.B) > exactDelta {
 					t.Errorf("OkLab round-trip %v -> %v", c, back)
 				}
 			}
@@ -508,7 +508,7 @@ func TestOkLabRoundTrip(t *testing.T) {
 	}
 
 	l, a, b := Color{1, 1, 1}.OkLab()
-	if math.Abs(l-1) > 1e-12 || math.Abs(a) > 1e-12 || math.Abs(b) > 1e-12 {
+	if math.Abs(l-1) > exactDelta || math.Abs(a) > exactDelta || math.Abs(b) > exactDelta {
 		t.Errorf("OkLab(white) = %v %v %v, want 1 0 0", l, a, b)
 	}
 }
