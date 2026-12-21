@@ -7,6 +7,8 @@ import (
 
 // Reference values computed using the CSS Color Level 4 spec's conversion code.
 // Each entry maps an sRGB color to its representation in each wide-gamut space.
+// White's XyzD50 is CSS Color 4's D50, which it defines from the chromaticity
+// (0.3457, 0.3585): https://www.w3.org/TR/css-color-4/#color-conversion-code
 var widegamutVals = []struct {
 	c         Color
 	displayP3 [3]float64
@@ -21,7 +23,7 @@ var widegamutVals = []struct {
 		[3]float64{1.0, 1.0, 1.0},
 		[3]float64{1.0, 1.0, 1.0},
 		[3]float64{1.0, 1.0, 1.0},
-		[3]float64{0.9642200, 1.0000000, 0.8251900},
+		[3]float64{0.3457 / 0.3585, 1, (1 - 0.3457 - 0.3585) / 0.3585},
 	},
 	// Black
 	{Color{0.0, 0.0, 0.0},
@@ -41,7 +43,7 @@ func TestDisplayP3Roundtrip(t *testing.T) {
 	for _, tt := range vals {
 		r, g, b := tt.c.DisplayP3()
 		c := DisplayP3(r, g, b)
-		if !c.AlmostEqualRgb(tt.c) {
+		if !nearColor(c, tt.c, exactDelta) {
 			t.Errorf("%v -> DisplayP3 -> sRGB = %v, want %v", tt.c, c, tt.c)
 		}
 	}
@@ -51,7 +53,7 @@ func TestA98RgbRoundtrip(t *testing.T) {
 	for _, tt := range vals {
 		r, g, b := tt.c.A98Rgb()
 		c := A98Rgb(r, g, b)
-		if !c.AlmostEqualRgb(tt.c) {
+		if !nearColor(c, tt.c, exactDelta) {
 			t.Errorf("%v -> A98Rgb -> sRGB = %v, want %v", tt.c, c, tt.c)
 		}
 	}
@@ -61,7 +63,7 @@ func TestProPhotoRgbRoundtrip(t *testing.T) {
 	for _, tt := range vals {
 		r, g, b := tt.c.ProPhotoRgb()
 		c := ProPhotoRgb(r, g, b)
-		if !c.AlmostEqualRgb(tt.c) {
+		if !nearColor(c, tt.c, exactDelta) {
 			t.Errorf("%v -> ProPhotoRgb -> sRGB = %v, want %v", tt.c, c, tt.c)
 		}
 	}
@@ -71,7 +73,7 @@ func TestRec2020Roundtrip(t *testing.T) {
 	for _, tt := range vals {
 		r, g, b := tt.c.Rec2020()
 		c := Rec2020(r, g, b)
-		if !c.AlmostEqualRgb(tt.c) {
+		if !nearColor(c, tt.c, exactDelta) {
 			t.Errorf("%v -> Rec2020 -> sRGB = %v, want %v", tt.c, c, tt.c)
 		}
 	}
@@ -81,7 +83,7 @@ func TestXyzD50Roundtrip(t *testing.T) {
 	for _, tt := range vals {
 		x, y, z := tt.c.XyzD50()
 		c := XyzD50(x, y, z)
-		if !c.AlmostEqualRgb(tt.c) {
+		if !nearColor(c, tt.c, exactDelta) {
 			t.Errorf("%v -> XyzD50 -> sRGB = %v, want %v", tt.c, c, tt.c)
 		}
 	}
@@ -95,7 +97,7 @@ func TestBradfordRoundtrip(t *testing.T) {
 		x, y, z := tt.c.Xyz()
 		x50, y50, z50 := D65ToD50(x, y, z)
 		x65, y65, z65 := D50ToD65(x50, y50, z50)
-		if !almosteq(x, x65) || !almosteq(y, y65) || !almosteq(z, z65) {
+		if !near(x, x65, exactDelta) || !near(y, y65, exactDelta) || !near(z, z65, exactDelta) {
 			t.Errorf("Bradford roundtrip: (%v,%v,%v) -> D50 -> D65 = (%v,%v,%v)", x, y, z, x65, y65, z65)
 		}
 	}
@@ -139,7 +141,7 @@ func TestBradfordMutualInverse(t *testing.T) {
 func TestDisplayP3WhiteBlack(t *testing.T) {
 	for i, tt := range widegamutVals {
 		r, g, b := tt.c.DisplayP3()
-		if !almosteq(r, tt.displayP3[0]) || !almosteq(g, tt.displayP3[1]) || !almosteq(b, tt.displayP3[2]) {
+		if !near(r, tt.displayP3[0], exactDelta) || !near(g, tt.displayP3[1], exactDelta) || !near(b, tt.displayP3[2], exactDelta) {
 			t.Errorf("%v. %v.DisplayP3() => (%v, %v, %v), want %v", i, tt.c, r, g, b, tt.displayP3)
 		}
 	}
@@ -148,7 +150,7 @@ func TestDisplayP3WhiteBlack(t *testing.T) {
 func TestA98RgbWhiteBlack(t *testing.T) {
 	for i, tt := range widegamutVals {
 		r, g, b := tt.c.A98Rgb()
-		if !almosteq(r, tt.a98Rgb[0]) || !almosteq(g, tt.a98Rgb[1]) || !almosteq(b, tt.a98Rgb[2]) {
+		if !near(r, tt.a98Rgb[0], exactDelta) || !near(g, tt.a98Rgb[1], exactDelta) || !near(b, tt.a98Rgb[2], exactDelta) {
 			t.Errorf("%v. %v.A98Rgb() => (%v, %v, %v), want %v", i, tt.c, r, g, b, tt.a98Rgb)
 		}
 	}
@@ -157,7 +159,7 @@ func TestA98RgbWhiteBlack(t *testing.T) {
 func TestProPhotoRgbWhiteBlack(t *testing.T) {
 	for i, tt := range widegamutVals {
 		r, g, b := tt.c.ProPhotoRgb()
-		if !almosteq(r, tt.proPhoto[0]) || !almosteq(g, tt.proPhoto[1]) || !almosteq(b, tt.proPhoto[2]) {
+		if !near(r, tt.proPhoto[0], exactDelta) || !near(g, tt.proPhoto[1], exactDelta) || !near(b, tt.proPhoto[2], exactDelta) {
 			t.Errorf("%v. %v.ProPhotoRgb() => (%v, %v, %v), want %v", i, tt.c, r, g, b, tt.proPhoto)
 		}
 	}
@@ -166,7 +168,7 @@ func TestProPhotoRgbWhiteBlack(t *testing.T) {
 func TestRec2020WhiteBlack(t *testing.T) {
 	for i, tt := range widegamutVals {
 		r, g, b := tt.c.Rec2020()
-		if !almosteq(r, tt.rec2020[0]) || !almosteq(g, tt.rec2020[1]) || !almosteq(b, tt.rec2020[2]) {
+		if !near(r, tt.rec2020[0], exactDelta) || !near(g, tt.rec2020[1], exactDelta) || !near(b, tt.rec2020[2], exactDelta) {
 			t.Errorf("%v. %v.Rec2020() => (%v, %v, %v), want %v", i, tt.c, r, g, b, tt.rec2020)
 		}
 	}
@@ -175,7 +177,7 @@ func TestRec2020WhiteBlack(t *testing.T) {
 func TestXyzD50WhiteBlack(t *testing.T) {
 	for i, tt := range widegamutVals {
 		x, y, z := tt.c.XyzD50()
-		if !almosteq(x, tt.xyzD50[0]) || !almosteq(y, tt.xyzD50[1]) || !almosteq(z, tt.xyzD50[2]) {
+		if !near(x, tt.xyzD50[0], exactDelta) || !near(y, tt.xyzD50[1], exactDelta) || !near(z, tt.xyzD50[2], exactDelta) {
 			t.Errorf("%v. %v.XyzD50() => (%v, %v, %v), want %v", i, tt.c, x, y, z, tt.xyzD50)
 		}
 	}
@@ -227,7 +229,7 @@ func TestSRGBPrimariesDisplayP3(t *testing.T) {
 	for _, c := range primaries {
 		r, g, b := c.DisplayP3()
 		back := DisplayP3(r, g, b)
-		if !back.AlmostEqualRgb(c) {
+		if !nearColor(back, c, exactDelta) {
 			t.Errorf("sRGB primary %v through DisplayP3 (%v,%v,%v) = %v", c, r, g, b, back)
 		}
 	}
@@ -242,7 +244,7 @@ func TestSRGBPrimariesA98Rgb(t *testing.T) {
 	for _, c := range primaries {
 		r, g, b := c.A98Rgb()
 		back := A98Rgb(r, g, b)
-		if !back.AlmostEqualRgb(c) {
+		if !nearColor(back, c, exactDelta) {
 			t.Errorf("sRGB primary %v through A98Rgb (%v,%v,%v) = %v", c, r, g, b, back)
 		}
 	}
@@ -257,7 +259,7 @@ func TestSRGBPrimariesProPhotoRgb(t *testing.T) {
 	for _, c := range primaries {
 		r, g, b := c.ProPhotoRgb()
 		back := ProPhotoRgb(r, g, b)
-		if !back.AlmostEqualRgb(c) {
+		if !nearColor(back, c, exactDelta) {
 			t.Errorf("sRGB primary %v through ProPhotoRgb (%v,%v,%v) = %v", c, r, g, b, back)
 		}
 	}
@@ -272,7 +274,7 @@ func TestSRGBPrimariesRec2020(t *testing.T) {
 	for _, c := range primaries {
 		r, g, b := c.Rec2020()
 		back := Rec2020(r, g, b)
-		if !back.AlmostEqualRgb(c) {
+		if !nearColor(back, c, exactDelta) {
 			t.Errorf("sRGB primary %v through Rec2020 (%v,%v,%v) = %v", c, r, g, b, back)
 		}
 	}
