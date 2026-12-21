@@ -103,11 +103,11 @@ func TestBradfordRoundtrip(t *testing.T) {
 
 // D50ToD65 must equal the CSS Color 4 D50_to_D65 matrix that D65ToD50 already cites.
 func TestBradfordMatchesCSSColor4(t *testing.T) {
-	// CSS Color 4 D50_to_D65, https://www.w3.org/TR/css-color-4/#color-conversion-code
+	// CSS Color 4 D50_to_D65, https://drafts.csswg.org/css-color-4/conversions.js
 	want := [3][3]float64{
-		{0.9554734527042182, -0.023098536874261423, 0.06325964552894382},
-		{-0.028369706963208136, 1.0099954580058226, 0.021041398966943008},
-		{0.012314001688319899, -0.020507696433477912, 1.3303659366080753},
+		{0.955473421488075, -0.02309845494876471, 0.06325924320057072},
+		{-0.0283697093338637, 1.0099953980813041, 0.021041441191917323},
+		{0.012314014864481998, -0.020507649298898964, 1.330365926242124},
 	}
 	basis := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
 	for col := 0; col < 3; col++ {
