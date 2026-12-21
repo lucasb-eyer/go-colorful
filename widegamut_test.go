@@ -8,12 +8,12 @@ import (
 // Reference values computed using the CSS Color Level 4 spec's conversion code.
 // Each entry maps an sRGB color to its representation in each wide-gamut space.
 var widegamutVals = []struct {
-	c        Color
-	displayP3  [3]float64
-	a98Rgb     [3]float64
-	proPhoto   [3]float64
-	rec2020    [3]float64
-	xyzD50     [3]float64
+	c         Color
+	displayP3 [3]float64
+	a98Rgb    [3]float64
+	proPhoto  [3]float64
+	rec2020   [3]float64
+	xyzD50    [3]float64
 }{
 	// White
 	{Color{1.0, 1.0, 1.0},
@@ -121,13 +121,13 @@ func TestBradfordMatchesCSSColor4(t *testing.T) {
 	}
 }
 
-// D50ToD65 must invert D65ToD50; the truncated legacy matrix drifts ~3e-4 off identity.
+// D50ToD65 must invert D65ToD50.
 func TestBradfordMutualInverse(t *testing.T) {
 	basis := [3][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}
 	for _, v := range basis {
 		x50, y50, z50 := D65ToD50(v[0], v[1], v[2])
 		x, y, z := D50ToD65(x50, y50, z50)
-		if math.Abs(x-v[0]) > 1e-6 || math.Abs(y-v[1]) > 1e-6 || math.Abs(z-v[2]) > 1e-6 {
+		if math.Abs(x-v[0]) > 1e-12 || math.Abs(y-v[1]) > 1e-12 || math.Abs(z-v[2]) > 1e-12 {
 			t.Errorf("D65->D50->D65 of %v = (%v, %v, %v), want identity", v, x, y, z)
 		}
 	}
@@ -325,21 +325,13 @@ func TestBlendRec2020Endpoints(t *testing.T) {
 	}
 }
 
-/// XYZ D50 consistency with existing Lab D50 ///
-/////////////////////////////////////////////////
-// XyzD50 should produce values consistent with the existing D50 white point.
+/// XYZ D50 consistency with the D50 white point ///
+/////////////////////////////////////////////////////
 
+// sRGB white converted to XYZ D50 must land exactly on D50.
 func TestXyzD50ConsistentWithLabD50(t *testing.T) {
-	// Convert sRGB white to XYZ D50 and verify it matches the D50 white point
 	x, y, z := Color{1, 1, 1}.XyzD50()
-	if !almosteq(y, 1.0) {
-		t.Errorf("White XYZ D50 Y = %v, want 1.0", y)
-	}
-	// D50 white point ratios should be close to the defined D50 constant
-	if !almosteq_eps(x/y, D50[0]/D50[1], 0.005) {
-		t.Errorf("White XYZ D50 x/y = %v, want ~%v", x/y, D50[0]/D50[1])
-	}
-	if !almosteq_eps(z/y, D50[2]/D50[1], 0.005) {
-		t.Errorf("White XYZ D50 z/y = %v, want ~%v", z/y, D50[2]/D50[1])
+	if math.Abs(x-D50[0]) > 1e-12 || math.Abs(y-D50[1]) > 1e-12 || math.Abs(z-D50[2]) > 1e-12 {
+		t.Errorf("White XyzD50() = (%v, %v, %v), want %v", x, y, z, D50)
 	}
 }
