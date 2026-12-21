@@ -211,63 +211,92 @@ it does it right in that there is no green appearing and the lightness changes
 in a linear manner.
 
 While this seems all good, you need to know one thing: When interpolating in any
-of the CIE color spaces, you might get invalid RGB colors! This is important if
-the starting and ending colors are user-input or random. An example of where this
-happens is when blending between `#eeef61` and `#1e3140`:
+of the CIE color spaces, you might get invalid RGB colors, i.e. colors outside
+the sRGB gamut! This is important if the starting and ending colors are user-input
+or random. An example of where this happens is when blending between `#eeef61` and
+`#1e3140`.
 
-![Invalid RGB colors may crop up when blending in CIE spaces.](doc/colorblend/invalid.png)
+You can test whether a color is a valid RGB color by calling the `IsValid` method.
+`Hex`, `RGB255` and `RGBA` clamp each component of an invalid color to the valid
+range, and `Clamped` does the same but returns a `Color`. Clamping each component
+separately can shift the hue of an invalid color a little. In the gradients
+below, a white corner marks each block whose color was invalid and is drawn
+clamped:
 
-You can test whether a color is a valid RGB color by calling the `IsValid` method
-and indeed, calling IsValid will return false for the redish colors on the bottom.
-One way to "fix" this is to get a valid color close to the invalid one by calling
-`Clamped`, which always returns a nearby valid color. Doing this, we get the
-following result, which is satisfactory:
+![Invalid RGB colors, marked with a white corner, clamped to the valid range.](doc/colorblend/clamped.png)
 
-![Fixing invalid RGB colors by clamping them to the valid range.](doc/colorblend/clamped.png)
-
-The following is the code creating the above three images; it can be found in `doc/colorblend/colorblend.go`
+The following is the code creating the above two images; it can be found in `doc/colorblend/colorblend.go`.
+Row labels were added afterwards in GIMP.
 
 ```go
 package main
 
-import "fmt"
-import "github.com/lucasb-eyer/go-colorful"
-import "image"
-import "image/draw"
-import "image/png"
-import "os"
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+
+	"github.com/lucasb-eyer/go-colorful"
+)
 
 func main() {
-    blocks := 10
-    blockw := 40
-    img := image.NewRGBA(image.Rect(0,0,blocks*blockw,200))
+	c1, _ := colorful.Hex("#fdffcc")
+	c2, _ := colorful.Hex("#242a42")
+	if err := blend(c1, c2, "colorblend.png"); err != nil {
+		fmt.Println("Error:", err)
+	}
 
-    c1, _ := colorful.Hex("#fdffcc")
-    c2, _ := colorful.Hex("#242a42")
+	// These colors give invalid RGB colors in the HCL gradient.
+	c1, _ = colorful.Hex("#eeef61")
+	c2, _ = colorful.Hex("#1e3140")
+	if err := blend(c1, c2, "clamped.png"); err != nil {
+		fmt.Println("Error:", err)
+	}
+}
 
-    // Use these colors to get invalid RGB in the gradient.
-    //c1, _ := colorful.Hex("#EEEF61")
-    //c2, _ := colorful.Hex("#1E3140")
+// blend draws c1 blended into c2 in several color spaces, one per row. Blocks
+// with a color outside the sRGB gamut, which draw clamped, get a white corner.
+func blend(c1, c2 colorful.Color, filename string) error {
+	blocks := 10
+	blockw := 40
+	img := image.NewRGBA(image.Rect(0, 0, blocks*blockw, 200))
 
-    for i := 0 ; i < blocks ; i++ {
-        draw.Draw(img, image.Rect(i*blockw,  0,(i+1)*blockw, 40), &image.Uniform{c1.BlendHsv(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw, 40,(i+1)*blockw, 80), &image.Uniform{c1.BlendLuv(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw, 80,(i+1)*blockw,120), &image.Uniform{c1.BlendRgb(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw,120,(i+1)*blockw,160), &image.Uniform{c1.BlendLab(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
+	for i := 0; i < blocks; i++ {
+		t := float64(i) / float64(blocks-1)
+		for row, c := range []colorful.Color{
+			c1.BlendHsv(c2, t),
+			c1.BlendLuv(c2, t),
+			c1.BlendRgb(c2, t),
+			c1.BlendLab(c2, t),
+			c1.BlendHcl(c2, t),
+		} {
+			block := image.Rect(i*blockw, row*40, (i+1)*blockw, (row+1)*40)
+			draw.Draw(img, block, &image.Uniform{c}, image.Point{}, draw.Src)
+			if !c.IsValid() {
+				markCorner(img, block)
+			}
+		}
+	}
 
-        // This can be used to "fix" invalid colors in the gradient.
-        //draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1)).Clamped()}, image.Point{}, draw.Src)
-    }
+	f, err := os.Create(filename)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, img)
+}
 
-    toimg, err := os.Create("colorblend.png")
-    if err != nil {
-        fmt.Printf("Error: %v", err)
-        return
-    }
-    defer toimg.Close()
-
-    png.Encode(toimg, img)
+// markCorner draws a white triangle in the top right corner of r.
+func markCorner(img *image.RGBA, r image.Rectangle) {
+	const size = 12
+	for y := 0; y < size; y++ {
+		for x := y; x < size; x++ {
+			img.Set(r.Max.X-size+x, r.Min.Y+y, color.White)
+		}
+	}
 }
 ```
 
@@ -431,13 +460,13 @@ They look like this:
 <img height="150" src="https://user-images.githubusercontent.com/3779568/28646900-6548040c-7264-11e7-8f12-81097a97c260.png">
 
 A: You're likely trying to generate and display colors that can't be represented by RGB,
-and thus monitors. When you're trying to convert, say, `HCL(190.0, 1.0, 1.0).RGB255()`,
-you're asking for RGB values of `(-2105.254  300.680  286.185)`, which clearly don't exist,
-and the `RGB255` function just casts these numbers to `uint8`, creating wrap-around and
-what looks like a completely broken gradient. What you want to do, is either use more
-reasonable values of colors which actually exist in RGB, or just `Clamp()` the resulting
-color to its nearest existing one, living with the consequences:
-`HCL(190.0, 1.0, 1.0).Clamp().RGB255()`. It will look something like this:
+and thus monitors. When you're trying to convert, say, `Hcl(190.0, 1.0, 1.0).RGB255()`,
+you're asking for RGB values of `(-2105.254  300.680  286.185)`, which clearly don't exist.
+`RGB255`, `Hex` and `RGBA` clamp these to the nearest valid values, which gives a very
+different color than the one you asked for. Older versions wrapped around instead,
+which looked like a completely broken gradient. Either use values of colors which
+actually exist in RGB, or check them with `IsValid` and live with the consequences
+of clamping. It will look something like this:
 
 <img height="150" src="https://user-images.githubusercontent.com/1476029/29596343-9a8c62c6-8771-11e7-9026-b8eb8852cc4a.png">
 
