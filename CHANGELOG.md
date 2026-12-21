@@ -7,6 +7,8 @@ The format of this file is based on [Keep a Changelog](https://keepachangelog.co
 but only releases after v1.0.3 properly adhere to it.
 
 ## [Unreleased]
+### Changed
+- `BlendHcl` and `BlendOkLch` no longer clamp their result, matching the other blend functions. Use `IsValid` and `Clamped` to handle colors outside the sRGB gamut.
 ### Removed
 - The exported constant `LAB_DELTA`, which was only used internally by the soft palette generator (#97).
 ### Fixed
@@ -15,6 +17,7 @@ but only releases after v1.0.3 properly adhere to it.
 - The `Color` `LabWhiteRef`, `LuvWhiteRef`, `HclWhiteRef` and `LuvLChWhiteRef` methods and constructors now apply Bradford chromatic adaptation between D65 and the given white. Previously they did not, so for example white was bluish in `LabWhiteRef(D50)`. Results with D50 now match CSS `lab()`.
 - `Hcl` and `LuvLCh` no longer return hue 0 for colors at 45°, 90°, 225° or 270° (#91). Grays now always have hue 0 in `Hcl`, `LuvLCh` and `OkLch`. Before, `OkLch` gave grays an arbitrary hue.
 - `BlendLuvLCh` now keeps the other color's hue when blending with a gray, like `BlendHcl` and `BlendOkLch` already did. Before, it swept through hue 0, so white to blue passed through pink.
+- `Hex`, `RGB255` and `RGBA` now clamp components outside [0..1]. Before, they wrapped around, so for example a blue of 1.008 became `01`, and `RGBA` could return values above 0xffff.
 
 ## [1.4.1] - 2026-08-02
 ### Fixed

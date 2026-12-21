@@ -211,19 +211,18 @@ it does it right in that there is no green appearing and the lightness changes
 in a linear manner.
 
 While this seems all good, you need to know one thing: When interpolating in any
-of the CIE color spaces, you might get invalid RGB colors! This is important if
-the starting and ending colors are user-input or random. An example of where this
-happens is when blending between `#eeef61` and `#1e3140`:
+of the CIE color spaces, you might get invalid RGB colors, i.e. colors outside
+the sRGB gamut! This is important if the starting and ending colors are user-input
+or random. An example of where this happens is when blending between `#eeef61` and
+`#1e3140`.
 
-![Invalid RGB colors may crop up when blending in CIE spaces.](doc/colorblend/invalid.png)
+You can test whether a color is a valid RGB color by calling the `IsValid` method.
+`Hex`, `RGB255` and `RGBA` clamp each component of an invalid color to the valid
+range, and `Clamped` does the same but returns a `Color`. Clamping each component
+separately can shift the hue of an invalid color a little, but for the example
+above the result is satisfactory:
 
-You can test whether a color is a valid RGB color by calling the `IsValid` method
-and indeed, calling IsValid will return false for the redish colors on the bottom.
-One way to "fix" this is to get a valid color close to the invalid one by calling
-`Clamped`, which always returns a nearby valid color. Doing this, we get the
-following result, which is satisfactory:
-
-![Fixing invalid RGB colors by clamping them to the valid range.](doc/colorblend/clamped.png)
+![Invalid RGB colors clamped to the valid range.](doc/colorblend/clamped.png)
 
 The following is the code creating the above three images; it can be found in `doc/colorblend/colorblend.go`
 
@@ -255,9 +254,6 @@ func main() {
         draw.Draw(img, image.Rect(i*blockw, 80,(i+1)*blockw,120), &image.Uniform{c1.BlendRgb(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
         draw.Draw(img, image.Rect(i*blockw,120,(i+1)*blockw,160), &image.Uniform{c1.BlendLab(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
         draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-
-        // This can be used to "fix" invalid colors in the gradient.
-        //draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1)).Clamped()}, image.Point{}, draw.Src)
     }
 
     toimg, err := os.Create("colorblend.png")
@@ -431,13 +427,13 @@ They look like this:
 <img height="150" src="https://user-images.githubusercontent.com/3779568/28646900-6548040c-7264-11e7-8f12-81097a97c260.png">
 
 A: You're likely trying to generate and display colors that can't be represented by RGB,
-and thus monitors. When you're trying to convert, say, `HCL(190.0, 1.0, 1.0).RGB255()`,
-you're asking for RGB values of `(-2105.254  300.680  286.185)`, which clearly don't exist,
-and the `RGB255` function just casts these numbers to `uint8`, creating wrap-around and
-what looks like a completely broken gradient. What you want to do, is either use more
-reasonable values of colors which actually exist in RGB, or just `Clamp()` the resulting
-color to its nearest existing one, living with the consequences:
-`HCL(190.0, 1.0, 1.0).Clamp().RGB255()`. It will look something like this:
+and thus monitors. When you're trying to convert, say, `Hcl(190.0, 1.0, 1.0).RGB255()`,
+you're asking for RGB values of `(-2105.254  300.680  286.185)`, which clearly don't exist.
+`RGB255`, `Hex` and `RGBA` clamp these to the nearest valid values, which gives a very
+different color than the one you asked for. Older versions wrapped around instead,
+which looked like a completely broken gradient. Either use values of colors which
+actually exist in RGB, or check them with `IsValid` and live with the consequences
+of clamping. It will look something like this:
 
 <img height="150" src="https://user-images.githubusercontent.com/1476029/29596343-9a8c62c6-8771-11e7-9026-b8eb8852cc4a.png">
 

@@ -897,7 +897,7 @@ func TestBlendWithGray(t *testing.T) {
 		{"OkLch", Color.OkLch, OkLch, Color.BlendOkLch},
 	}
 	grays := []Color{{0, 0, 0}, {0.5, 0.5, 0.5}, {1, 1, 1}, Lab(0.5, 0, 0)}
-	accent, _ := Hex("#3366cc")
+	accent, _ := Hex("#0066ff")
 	for _, sp := range spaces {
 		for _, gray := range grays {
 			grayL, grayC, _ := sp.get(gray)
@@ -908,6 +908,29 @@ func TestBlendWithGray(t *testing.T) {
 					t.Errorf("%s blend of %v and %v == %v, want %v", sp.name, gray, accent, got, want)
 				}
 			}
+		}
+	}
+}
+
+// Components outside [0..1] must clamp instead of wrapping around.
+func TestOutOfGamutOutputClamps(t *testing.T) {
+	for _, tt := range []struct {
+		c    Color
+		hex  string
+		rgb  [3]uint8
+		rgba [3]uint32
+	}{
+		{Color{0.5, 1.0079, -0.01}, "#80ff00", [3]uint8{128, 255, 0}, [3]uint32{32768, 65535, 0}},
+		{Color{-3, 2, 1e9}, "#00ffff", [3]uint8{0, 255, 255}, [3]uint32{0, 65535, 65535}},
+	} {
+		if got := tt.c.Hex(); got != tt.hex {
+			t.Errorf("%v.Hex() == %v, want %v", tt.c, got, tt.hex)
+		}
+		if r, g, b := tt.c.RGB255(); [3]uint8{r, g, b} != tt.rgb {
+			t.Errorf("%v.RGB255() == %v, want %v", tt.c, [3]uint8{r, g, b}, tt.rgb)
+		}
+		if r, g, b, a := tt.c.RGBA(); [3]uint32{r, g, b} != tt.rgba || a != 0xffff {
+			t.Errorf("%v.RGBA() == %v, want %v", tt.c, [4]uint32{r, g, b, a}, tt.rgba)
 		}
 	}
 }

@@ -13,11 +13,12 @@ type Color struct {
 	R, G, B float64
 }
 
-// Implement the Go color.Color interface.
+// Implement the Go color.Color interface. Components outside [0..1] are
+// clamped first.
 func (col Color) RGBA() (r, g, b, a uint32) {
-	r = uint32(col.R*65535.0 + 0.5)
-	g = uint32(col.G*65535.0 + 0.5)
-	b = uint32(col.B*65535.0 + 0.5)
+	r = uint32(clamp01(col.R)*65535.0 + 0.5)
+	g = uint32(clamp01(col.G)*65535.0 + 0.5)
+	b = uint32(clamp01(col.B)*65535.0 + 0.5)
 	a = 0xFFFF
 	return
 }
@@ -41,11 +42,12 @@ func MakeColor(col color.Color) (Color, bool) {
 	return Color{float64(r) / 65535.0, float64(g) / 65535.0, float64(b) / 65535.0}, true
 }
 
-// Might come in handy sometimes to reduce boilerplate code.
+// RGB255 returns the color as 8-bit components. Components outside [0..1] are
+// clamped first.
 func (col Color) RGB255() (r, g, b uint8) {
-	r = uint8(col.R*255.0 + 0.5)
-	g = uint8(col.G*255.0 + 0.5)
-	b = uint8(col.B*255.0 + 0.5)
+	r = uint8(clamp01(col.R)*255.0 + 0.5)
+	g = uint8(clamp01(col.G)*255.0 + 0.5)
+	b = uint8(clamp01(col.B)*255.0 + 0.5)
 	return
 }
 
@@ -389,9 +391,10 @@ func Hsl(h, s, l float64) Color {
 ///////////
 
 // Hex returns the hex "html" representation of the color, as in #ff0080.
+// Components outside [0..1] are clamped first.
 func (col Color) Hex() string {
-	// Add 0.5 for rounding
-	return fmt.Sprintf("#%02x%02x%02x", uint8(col.R*255.0+0.5), uint8(col.G*255.0+0.5), uint8(col.B*255.0+0.5))
+	r, g, b := col.RGB255()
+	return fmt.Sprintf("#%02x%02x%02x", r, g, b)
 }
 
 // Hex parses a "html" hex color-string, either in the 3 "#f0c" or 6 "#ff1034" digits form.
@@ -1014,7 +1017,7 @@ func (col1 Color) BlendHcl(col2 Color, t float64) Color {
 	h1, c1, l1 := col1.Hcl()
 	h2, c2, l2 := col2.Hcl()
 
-	return Hcl(blendHue(h1, c1, h2, c2, t), c1+t*(c2-c1), l1+t*(l2-l1)).Clamped()
+	return Hcl(blendHue(h1, c1, h2, c2, t), c1+t*(c2-c1), l1+t*(l2-l1))
 }
 
 // LuvLch
@@ -1154,5 +1157,5 @@ func (col1 Color) BlendOkLch(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.OkLch()
 	l2, c2, h2 := col2.OkLch()
 
-	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t)).Clamped()
+	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t))
 }
