@@ -190,7 +190,7 @@ func TestA98TransferRoundtrip(t *testing.T) {
 	for v := 0.0; v <= 1.0; v += 0.01 {
 		lin := linearizeA98(v)
 		back := delinearizeA98(lin)
-		if math.Abs(v-back) > 1e-10 {
+		if math.Abs(v-back) > exactDelta {
 			t.Errorf("A98 transfer roundtrip: %v -> %v -> %v", v, lin, back)
 		}
 	}
@@ -200,7 +200,7 @@ func TestProPhotoTransferRoundtrip(t *testing.T) {
 	for v := 0.0; v <= 1.0; v += 0.01 {
 		lin := linearizeProPhoto(v)
 		back := delinearizeProPhoto(lin)
-		if math.Abs(v-back) > 1e-10 {
+		if math.Abs(v-back) > exactDelta {
 			t.Errorf("ProPhoto transfer roundtrip: %v -> %v -> %v", v, lin, back)
 		}
 	}
@@ -210,7 +210,7 @@ func TestRec2020TransferRoundtrip(t *testing.T) {
 	for v := 0.0; v <= 1.0; v += 0.01 {
 		lin := linearizeRec2020(v)
 		back := delinearizeRec2020(lin)
-		if math.Abs(v-back) > 1e-10 {
+		if math.Abs(v-back) > exactDelta {
 			t.Errorf("Rec2020 transfer roundtrip: %v -> %v -> %v", v, lin, back)
 		}
 	}
