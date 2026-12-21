@@ -219,51 +219,84 @@ or random. An example of where this happens is when blending between `#eeef61` a
 You can test whether a color is a valid RGB color by calling the `IsValid` method.
 `Hex`, `RGB255` and `RGBA` clamp each component of an invalid color to the valid
 range, and `Clamped` does the same but returns a `Color`. Clamping each component
-separately can shift the hue of an invalid color a little, but for the example
-above the result is satisfactory:
+separately can shift the hue of an invalid color a little. In the gradients
+below, a white corner marks each block whose color was invalid and is drawn
+clamped:
 
-![Invalid RGB colors clamped to the valid range.](doc/colorblend/clamped.png)
+![Invalid RGB colors, marked with a white corner, clamped to the valid range.](doc/colorblend/clamped.png)
 
-The following is the code creating the above two images; it can be found in `doc/colorblend/colorblend.go`
+The following is the code creating the above two images; it can be found in `doc/colorblend/colorblend.go`.
+Row labels were added afterwards in GIMP.
 
 ```go
 package main
 
-import "fmt"
-import "github.com/lucasb-eyer/go-colorful"
-import "image"
-import "image/draw"
-import "image/png"
-import "os"
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+
+	"github.com/lucasb-eyer/go-colorful"
+)
 
 func main() {
-    blocks := 10
-    blockw := 40
-    img := image.NewRGBA(image.Rect(0,0,blocks*blockw,200))
+	c1, _ := colorful.Hex("#fdffcc")
+	c2, _ := colorful.Hex("#242a42")
+	if err := blend(c1, c2, "colorblend.png"); err != nil {
+		fmt.Println("Error:", err)
+	}
 
-    c1, _ := colorful.Hex("#fdffcc")
-    c2, _ := colorful.Hex("#242a42")
+	// These colors give invalid RGB colors in the HCL gradient.
+	c1, _ = colorful.Hex("#eeef61")
+	c2, _ = colorful.Hex("#1e3140")
+	if err := blend(c1, c2, "clamped.png"); err != nil {
+		fmt.Println("Error:", err)
+	}
+}
 
-    // Use these colors to get invalid RGB in the gradient.
-    //c1, _ := colorful.Hex("#EEEF61")
-    //c2, _ := colorful.Hex("#1E3140")
+// blend draws c1 blended into c2 in several color spaces, one per row. Blocks
+// with a color outside the sRGB gamut, which draw clamped, get a white corner.
+func blend(c1, c2 colorful.Color, filename string) error {
+	blocks := 10
+	blockw := 40
+	img := image.NewRGBA(image.Rect(0, 0, blocks*blockw, 200))
 
-    for i := 0 ; i < blocks ; i++ {
-        draw.Draw(img, image.Rect(i*blockw,  0,(i+1)*blockw, 40), &image.Uniform{c1.BlendHsv(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw, 40,(i+1)*blockw, 80), &image.Uniform{c1.BlendLuv(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw, 80,(i+1)*blockw,120), &image.Uniform{c1.BlendRgb(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw,120,(i+1)*blockw,160), &image.Uniform{c1.BlendLab(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-        draw.Draw(img, image.Rect(i*blockw,160,(i+1)*blockw,200), &image.Uniform{c1.BlendHcl(c2, float64(i)/float64(blocks-1))}, image.Point{}, draw.Src)
-    }
+	for i := 0; i < blocks; i++ {
+		t := float64(i) / float64(blocks-1)
+		for row, c := range []colorful.Color{
+			c1.BlendHsv(c2, t),
+			c1.BlendLuv(c2, t),
+			c1.BlendRgb(c2, t),
+			c1.BlendLab(c2, t),
+			c1.BlendHcl(c2, t),
+		} {
+			block := image.Rect(i*blockw, row*40, (i+1)*blockw, (row+1)*40)
+			draw.Draw(img, block, &image.Uniform{c}, image.Point{}, draw.Src)
+			if !c.IsValid() {
+				markCorner(img, block)
+			}
+		}
+	}
 
-    toimg, err := os.Create("colorblend.png")
-    if err != nil {
-        fmt.Printf("Error: %v", err)
-        return
-    }
-    defer toimg.Close()
+	f, err := os.Create(filename)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return png.Encode(f, img)
+}
 
-    png.Encode(toimg, img)
+// markCorner draws a white triangle in the top right corner of r.
+func markCorner(img *image.RGBA, r image.Rectangle) {
+	const size = 12
+	for y := 0; y < size; y++ {
+		for x := y; x < size; x++ {
+			img.Set(r.Max.X-size+x, r.Min.Y+y, color.White)
+		}
+	}
 }
 ```
 
