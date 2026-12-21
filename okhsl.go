@@ -356,8 +356,6 @@ func (col Color) Okhsv() (h, s, v float64) {
 	scaleL := math.Cbrt(1.0 / math.Max(math.Max(rr, gg), math.Max(bb, 0.0)))
 
 	L = L / scaleL
-	C = C / scaleL
-	C = C * toe(L) / L
 	L = toe(L)
 
 	v = L / Lv
