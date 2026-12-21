@@ -169,6 +169,7 @@ func (c1 Color) AlmostEqualRgb(c2 Color) bool {
 }
 
 // You don't really want to use this, do you? Go for BlendLab, BlendLuv or BlendHcl.
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendRgb(c2 Color, t float64) Color {
 	return Color{
 		c1.R + t*(c2.R-c1.R),
@@ -254,6 +255,7 @@ func Hsv(H, S, V float64) Color {
 }
 
 // You don't really want to use this, do you? Go for BlendLab, BlendLuv or BlendHcl.
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendHsv(c2 Color, t float64) Color {
 	h1, s1, v1 := c1.Hsv()
 	h2, s2, v2 := c2.Hsv()
@@ -543,7 +545,7 @@ func LinearRgbToXyz(r, g, b float64) (x, y, z float64) {
 
 // BlendLinearRgb blends two colors in the Linear RGB color-space.
 // Unlike BlendRgb, this will not produce dark color around the center.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendLinearRgb(c2 Color, t float64) Color {
 	r1, g1, b1 := c1.LinearRgb()
 	r2, g2, b2 := c2.LinearRgb()
@@ -839,7 +841,7 @@ func (cl Color) DistanceCIEDE2000klch(cr Color, kl, kc, kh float64) float64 {
 }
 
 // BlendLab blends two colors in the L*a*b* color-space, which should result in a smoother blend.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendLab(c2 Color, t float64) Color {
 	l1, a1, b1 := c1.Lab()
 	l2, a2, b2 := c2.Lab()
@@ -952,7 +954,7 @@ func (c1 Color) DistanceLuv(c2 Color) float64 {
 }
 
 // BlendLuv blends two colors in the CIE-L*u*v* color-space, which should result in a smoother blend.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendLuv(c2 Color, t float64) Color {
 	l1, u1, v1 := c1.Luv()
 	l2, u2, v2 := c2.Luv()
@@ -1012,7 +1014,7 @@ func HclWhiteRef(h, c, l float64, wref [3]float64) Color {
 }
 
 // BlendHcl blends two colors in the CIE-L*C*h° color-space, which should result in a smoother blend.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (col1 Color) BlendHcl(col2 Color, t float64) Color {
 	h1, c1, l1 := col1.Hcl()
 	h2, c2, l2 := col2.Hcl()
@@ -1065,7 +1067,7 @@ func LuvLChWhiteRef(l, c, h float64, wref [3]float64) Color {
 }
 
 // BlendLuvLCh blends two colors in the cylindrical CIELUV color space.
-// t == 0 results in c1, t == 1 results in c2
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (col1 Color) BlendLuvLCh(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.LuvLCh()
 	l2, c2, h2 := col2.LuvLCh()
@@ -1111,6 +1113,7 @@ func OkLabToXyz(l, a, b float64) (x, y, z float64) {
 }
 
 // BlendOkLab blends two colors in the OkLab color-space, which should result in a better blend (even compared to BlendLab).
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (c1 Color) BlendOkLab(c2 Color, t float64) Color {
 	l1, a1, b1 := c1.OkLab()
 	l2, a2, b2 := c2.OkLab()
@@ -1153,6 +1156,7 @@ func OkLchToOkLab(l, c, h float64) (float64, float64, float64) {
 }
 
 // BlendOkLch blends two colors in the OkLch color-space, which should result in a better blend (even compared to BlendHcl).
+// t == 0 gives c1 and t == 1 gives c2, up to floating point rounding.
 func (col1 Color) BlendOkLch(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.OkLch()
 	l2, c2, h2 := col2.OkLch()
