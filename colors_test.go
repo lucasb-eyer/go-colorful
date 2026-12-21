@@ -21,6 +21,11 @@ func almosteq_eps(v1, v2, eps float64) bool {
 // Checks whether the relative error is below the 8bit RGB delta, which should be good enough.
 const delta = 1.0 / 256.0
 
+// exactDelta is the tolerance for results that are exact up to float64 rounding.
+// Rounding error in this package's conversions is a few times 1e-16, so this
+// leaves room for error that accumulates across chained conversions.
+const exactDelta = 1e-12
+
 func almosteq(v1, v2 float64) bool {
 	return almosteq_eps(v1, v2, delta)
 }
@@ -824,10 +829,10 @@ func TestGraysAreNeutral(t *testing.T) {
 	for i := 0; i <= 255; i++ {
 		v := float64(i) / 255.0
 		gray := Color{v, v, v}
-		if _, c, _ := gray.Hcl(); c > 1e-12 {
+		if _, c, _ := gray.Hcl(); c > exactDelta {
 			t.Errorf("%v.Hcl() chroma == %v, want 0", gray, c)
 		}
-		if _, c, _ := gray.LuvLCh(); c > 1e-12 {
+		if _, c, _ := gray.LuvLCh(); c > exactDelta {
 			t.Errorf("%v.LuvLCh() chroma == %v, want 0", gray, c)
 		}
 	}

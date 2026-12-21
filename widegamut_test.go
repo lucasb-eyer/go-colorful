@@ -114,7 +114,7 @@ func TestBradfordMatchesCSSColor4(t *testing.T) {
 		xo, yo, zo := D50ToD65(basis[col][0], basis[col][1], basis[col][2])
 		got := [3]float64{xo, yo, zo}
 		for row := 0; row < 3; row++ {
-			if math.Abs(got[row]-want[row][col]) > 1e-12 {
+			if math.Abs(got[row]-want[row][col]) > exactDelta {
 				t.Errorf("D50ToD65[%d][%d] = %.16g, want %.16g", row, col, got[row], want[row][col])
 			}
 		}
@@ -127,7 +127,7 @@ func TestBradfordMutualInverse(t *testing.T) {
 	for _, v := range basis {
 		x50, y50, z50 := D65ToD50(v[0], v[1], v[2])
 		x, y, z := D50ToD65(x50, y50, z50)
-		if math.Abs(x-v[0]) > 1e-12 || math.Abs(y-v[1]) > 1e-12 || math.Abs(z-v[2]) > 1e-12 {
+		if math.Abs(x-v[0]) > exactDelta || math.Abs(y-v[1]) > exactDelta || math.Abs(z-v[2]) > exactDelta {
 			t.Errorf("D65->D50->D65 of %v = (%v, %v, %v), want identity", v, x, y, z)
 		}
 	}
@@ -331,7 +331,7 @@ func TestBlendRec2020Endpoints(t *testing.T) {
 // sRGB white converted to XYZ D50 must land exactly on D50.
 func TestXyzD50ConsistentWithLabD50(t *testing.T) {
 	x, y, z := Color{1, 1, 1}.XyzD50()
-	if math.Abs(x-D50[0]) > 1e-12 || math.Abs(y-D50[1]) > 1e-12 || math.Abs(z-D50[2]) > 1e-12 {
+	if math.Abs(x-D50[0]) > exactDelta || math.Abs(y-D50[1]) > exactDelta || math.Abs(z-D50[2]) > exactDelta {
 		t.Errorf("White XyzD50() = (%v, %v, %v), want %v", x, y, z, D50)
 	}
 }
