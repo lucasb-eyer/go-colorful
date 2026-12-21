@@ -843,3 +843,71 @@ func TestGraysAreNeutral(t *testing.T) {
 		}
 	}
 }
+
+// Hues on the axes and diagonals of the a/b plane must round-trip (#91).
+func TestCylindricalHueRoundTrip(t *testing.T) {
+	hueDiff := func(h1, h2 float64) float64 {
+		d := math.Abs(h1 - h2)
+		return math.Min(d, 360-d)
+	}
+	for _, hue := range []float64{0, 44, 45, 46, 90, 135, 180, 225, 270, 315} {
+		if h, c, l := Hcl(hue, 0.3, 0.6).Hcl(); hueDiff(h, hue) > exactDelta || math.Abs(c-0.3) > exactDelta || math.Abs(l-0.6) > exactDelta {
+			t.Errorf("Hcl(%v, 0.3, 0.6).Hcl() = (%v, %v, %v)", hue, h, c, l)
+		}
+		if l, c, h := LuvLCh(0.6, 0.3, hue).LuvLCh(); hueDiff(h, hue) > exactDelta || math.Abs(c-0.3) > exactDelta || math.Abs(l-0.6) > exactDelta {
+			t.Errorf("LuvLCh(0.6, 0.3, %v).LuvLCh() = (%v, %v, %v)", hue, l, c, h)
+		}
+		if l, c, h := OkLch(0.6, 0.1, hue).OkLch(); hueDiff(h, hue) > exactDelta || math.Abs(c-0.1) > exactDelta || math.Abs(l-0.6) > exactDelta {
+			t.Errorf("OkLch(0.6, 0.1, %v).OkLch() = (%v, %v, %v)", hue, l, c, h)
+		}
+	}
+}
+
+// Grays have no hue, and report hue 0 in every cylindrical space.
+func TestGrayHueIsZero(t *testing.T) {
+	for i := 0; i <= 255; i++ {
+		v := float64(i) / 255.0
+		gray := Color{v, v, v}
+		if h, _, _ := gray.Hcl(); h != 0 {
+			t.Errorf("%v.Hcl() hue == %v, want 0", gray, h)
+		}
+		if _, _, h := gray.LuvLCh(); h != 0 {
+			t.Errorf("%v.LuvLCh() hue == %v, want 0", gray, h)
+		}
+		if _, _, h := gray.OkLch(); h != 0 {
+			t.Errorf("%v.OkLch() hue == %v, want 0", gray, h)
+		}
+	}
+}
+
+// Blending a gray with a color must keep the color's hue instead of sweeping
+// through hue 0, in both directions. Lab(0.5, 0, 0) is a gray whose RGB
+// components differ by rounding error.
+func TestBlendWithGray(t *testing.T) {
+	type lch struct {
+		name  string
+		get   func(Color) (l, c, h float64)
+		make  func(l, c, h float64) Color
+		blend func(Color, Color, float64) Color
+	}
+	spaces := []lch{
+		{"Hcl", func(c Color) (float64, float64, float64) { h, ch, l := c.Hcl(); return l, ch, h },
+			func(l, c, h float64) Color { return Hcl(h, c, l) }, Color.BlendHcl},
+		{"LuvLCh", Color.LuvLCh, LuvLCh, Color.BlendLuvLCh},
+		{"OkLch", Color.OkLch, OkLch, Color.BlendOkLch},
+	}
+	grays := []Color{{0, 0, 0}, {0.5, 0.5, 0.5}, {1, 1, 1}, Lab(0.5, 0, 0)}
+	accent, _ := Hex("#3366cc")
+	for _, sp := range spaces {
+		for _, gray := range grays {
+			grayL, grayC, _ := sp.get(gray)
+			accentL, accentC, accentH := sp.get(accent)
+			want := sp.make((grayL+accentL)/2, (grayC+accentC)/2, accentH)
+			for _, got := range []Color{sp.blend(gray, accent, 0.5), sp.blend(accent, gray, 0.5)} {
+				if math.Abs(got.R-want.R) > exactDelta || math.Abs(got.G-want.G) > exactDelta || math.Abs(got.B-want.B) > exactDelta {
+					t.Errorf("%s blend of %v and %v == %v, want %v", sp.name, gray, accent, got, want)
+				}
+			}
+		}
+	}
+}

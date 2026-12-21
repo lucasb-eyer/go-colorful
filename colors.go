@@ -57,6 +57,33 @@ func (col Color) values() (float64, float64, float64) {
 // This is the tolerance used when comparing colors using AlmostEqualRgb.
 const Delta = 1.0 / 255.0
 
+// achromaticChroma is the chroma at or below which a color counts as gray in
+// the cylindrical color spaces (HCL, LuvLCh and OkLch). Hue is undefined for a
+// gray, and sRGB grays only carry floating point rounding error, about 1e-15.
+const achromaticChroma = 1e-12
+
+// chromaHue converts the Cartesian chroma components (a, b) into chroma and a
+// hue in degrees in [0..360). Grays get hue 0.
+func chromaHue(a, b float64) (c, h float64) {
+	c = math.Sqrt(sq(a) + sq(b))
+	if c > achromaticChroma {
+		h = math.Mod(57.29577951308232087721*math.Atan2(b, a)+360.0, 360.0) // Rad2Deg
+	}
+	return
+}
+
+// blendHue interpolates between the hues h1 and h2, in [0..360], of two colors
+// with chromas c1 and c2. A gray has no hue, so when exactly one of the colors
+// is gray, the blend keeps the other color's hue.
+func blendHue(h1, c1, h2, c2, t float64) float64 {
+	if c1 <= achromaticChroma && c2 > achromaticChroma {
+		h1 = h2
+	} else if c2 <= achromaticChroma && c1 > achromaticChroma {
+		h2 = h1
+	}
+	return interp_angle(h1, h2, t)
+}
+
 // D65 is the default reference white point. It is derived from the chromaticity
 // (x=0.3127, y=0.3290) that the sRGB standard specifies, so that sRGB white,
 // and every gray, has zero chroma in Lab, Luv and their cylindrical forms.
@@ -945,15 +972,8 @@ func (col Color) Hcl() (h, c, l float64) {
 }
 
 func LabToHcl(L, a, b float64) (h, c, l float64) {
-	// Oops, floating point workaround necessary if a ~= b and both are very small (i.e. almost zero).
-	if math.Abs(b-a) > 1e-4 && math.Abs(a) > 1e-4 {
-		h = math.Mod(57.29577951308232087721*math.Atan2(b, a)+360.0, 360.0) // Rad2Deg
-	} else {
-		h = 0.0
-	}
-	c = math.Sqrt(sq(a) + sq(b))
-	l = L
-	return
+	c, h = chromaHue(a, b)
+	return h, c, L
 }
 
 // Converts the given color to HCL space relative to the reference white wref,
@@ -994,15 +1014,7 @@ func (col1 Color) BlendHcl(col2 Color, t float64) Color {
 	h1, c1, l1 := col1.Hcl()
 	h2, c2, l2 := col2.Hcl()
 
-	// https://github.com/lucasb-eyer/go-colorful/pull/60
-	if c1 <= 0.00015 && c2 >= 0.00015 {
-		h1 = h2
-	} else if c2 <= 0.00015 && c1 >= 0.00015 {
-		h2 = h1
-	}
-
-	// We know that h are both in [0..360]
-	return Hcl(interp_angle(h1, h2, t), c1+t*(c2-c1), l1+t*(l2-l1)).Clamped()
+	return Hcl(blendHue(h1, c1, h2, c2, t), c1+t*(c2-c1), l1+t*(l2-l1)).Clamped()
 }
 
 // LuvLch
@@ -1014,15 +1026,8 @@ func (col Color) LuvLCh() (l, c, h float64) {
 }
 
 func LuvToLuvLCh(L, u, v float64) (l, c, h float64) {
-	// Oops, floating point workaround necessary if u ~= v and both are very small (i.e. almost zero).
-	if math.Abs(v-u) > 1e-4 && math.Abs(u) > 1e-4 {
-		h = math.Mod(57.29577951308232087721*math.Atan2(v, u)+360.0, 360.0) // Rad2Deg
-	} else {
-		h = 0.0
-	}
-	l = L
-	c = math.Sqrt(sq(u) + sq(v))
-	return
+	c, h = chromaHue(u, v)
+	return L, c, h
 }
 
 // Converts the given color to LuvLCh space relative to the reference white wref,
@@ -1062,8 +1067,7 @@ func (col1 Color) BlendLuvLCh(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.LuvLCh()
 	l2, c2, h2 := col2.LuvLCh()
 
-	// We know that h are both in [0..360]
-	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), interp_angle(h1, h2, t))
+	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t))
 }
 
 /// OkLab ///
@@ -1134,13 +1138,8 @@ func OkLchToXyz(l, c, h float64) (float64, float64, float64) {
 }
 
 func OkLabToOkLch(l, a, b float64) (float64, float64, float64) {
-	c := math.Sqrt((a * a) + (b * b))
-	h := math.Atan2(b, a)
-	if h < 0 {
-		h += 2 * math.Pi
-	}
-
-	return l, c, h * 180 / math.Pi
+	c, h := chromaHue(a, b)
+	return l, c, h
 }
 
 func OkLchToOkLab(l, c, h float64) (float64, float64, float64) {
@@ -1155,13 +1154,5 @@ func (col1 Color) BlendOkLch(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.OkLch()
 	l2, c2, h2 := col2.OkLch()
 
-	// https://github.com/lucasb-eyer/go-colorful/pull/60
-	if c1 <= 0.00015 && c2 >= 0.00015 {
-		h1 = h2
-	} else if c2 <= 0.00015 && c1 >= 0.00015 {
-		h2 = h1
-	}
-
-	// We know that h are both in [0..360]
-	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), interp_angle(h1, h2, t)).Clamped()
+	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t)).Clamped()
 }

@@ -13,6 +13,8 @@ but only releases after v1.0.3 properly adhere to it.
 - `SoftPaletteEx` with a `CheckColor` constraint now moves a mean whose average falls outside the constraint to the closest sample in its cluster, and reseeds empty clusters. Before, both were silently skipped and the mean stayed where it was (#97).
 - `D65` and `D50` now use the CSS Color 4 / sRGB chromaticities, matching the sRGB and Bradford matrices. Grays now have zero chroma in Lab, Luv, Hcl and LuvLCh, and all Lab/Luv values shift slightly.
 - The `Color` `LabWhiteRef`, `LuvWhiteRef`, `HclWhiteRef` and `LuvLChWhiteRef` methods and constructors now apply Bradford chromatic adaptation between D65 and the given white. Previously they did not, so for example white was bluish in `LabWhiteRef(D50)`. Results with D50 now match CSS `lab()`.
+- `Hcl` and `LuvLCh` no longer return hue 0 for colors at 45°, 90°, 225° or 270° (#91). Grays now always have hue 0 in `Hcl`, `LuvLCh` and `OkLch`. Before, `OkLch` gave grays an arbitrary hue.
+- `BlendLuvLCh` now keeps the other color's hue when blending with a gray, like `BlendHcl` and `BlendOkLch` already did. Before, it swept through hue 0, so white to blue passed through pink.
 
 ## [1.4.1] - 2026-08-02
 ### Fixed
