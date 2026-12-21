@@ -880,19 +880,34 @@ func TestGrayHueIsZero(t *testing.T) {
 	}
 }
 
-// Blending from a gray must keep the other color's hue instead of sweeping
-// through hue 0. The blue is chosen so that every midpoint is inside the sRGB
-// gamut, since clamping would shift the hue.
-func TestBlendFromGrayKeepsHue(t *testing.T) {
-	blue, _ := Hex("#3366cc")
-	for _, gray := range []Color{{0, 0, 0}, {0.5, 0.5, 0.5}, {1, 1, 1}} {
-		h, _, _ := blue.Hcl()
-		if got, _, _ := gray.BlendHcl(blue, 0.5).Hcl(); math.Abs(got-h) > exactDelta {
-			t.Errorf("%v.BlendHcl(blue, 0.5) hue == %v, want %v", gray, got, h)
-		}
-		_, _, h = blue.OkLch()
-		if _, _, got := gray.BlendOkLch(blue, 0.5).OkLch(); math.Abs(got-h) > exactDelta {
-			t.Errorf("%v.BlendOkLch(blue, 0.5) hue == %v, want %v", gray, got, h)
+// Blending a gray with a color must keep the color's hue instead of sweeping
+// through hue 0, in both directions. Lab(0.5, 0, 0) is a gray whose RGB
+// components differ by rounding error.
+func TestBlendWithGray(t *testing.T) {
+	type lch struct {
+		name  string
+		get   func(Color) (l, c, h float64)
+		make  func(l, c, h float64) Color
+		blend func(Color, Color, float64) Color
+	}
+	spaces := []lch{
+		{"Hcl", func(c Color) (float64, float64, float64) { h, ch, l := c.Hcl(); return l, ch, h },
+			func(l, c, h float64) Color { return Hcl(h, c, l) }, Color.BlendHcl},
+		{"LuvLCh", Color.LuvLCh, LuvLCh, Color.BlendLuvLCh},
+		{"OkLch", Color.OkLch, OkLch, Color.BlendOkLch},
+	}
+	grays := []Color{{0, 0, 0}, {0.5, 0.5, 0.5}, {1, 1, 1}, Lab(0.5, 0, 0)}
+	accent, _ := Hex("#3366cc")
+	for _, sp := range spaces {
+		for _, gray := range grays {
+			grayL, grayC, _ := sp.get(gray)
+			accentL, accentC, accentH := sp.get(accent)
+			want := sp.make((grayL+accentL)/2, (grayC+accentC)/2, accentH)
+			for _, got := range []Color{sp.blend(gray, accent, 0.5), sp.blend(accent, gray, 0.5)} {
+				if math.Abs(got.R-want.R) > exactDelta || math.Abs(got.G-want.G) > exactDelta || math.Abs(got.B-want.B) > exactDelta {
+					t.Errorf("%s blend of %v and %v == %v, want %v", sp.name, gray, accent, got, want)
+				}
+			}
 		}
 	}
 }

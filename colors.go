@@ -72,6 +72,18 @@ func chromaHue(a, b float64) (c, h float64) {
 	return
 }
 
+// blendHue interpolates between the hues h1 and h2, in [0..360], of two colors
+// with chromas c1 and c2. A gray has no hue, so when exactly one of the colors
+// is gray, the blend keeps the other color's hue.
+func blendHue(h1, c1, h2, c2, t float64) float64 {
+	if c1 <= achromaticChroma && c2 > achromaticChroma {
+		h1 = h2
+	} else if c2 <= achromaticChroma && c1 > achromaticChroma {
+		h2 = h1
+	}
+	return interp_angle(h1, h2, t)
+}
+
 // D65 is the default reference white point. It is derived from the chromaticity
 // (x=0.3127, y=0.3290) that the sRGB standard specifies, so that sRGB white,
 // and every gray, has zero chroma in Lab, Luv and their cylindrical forms.
@@ -1002,15 +1014,7 @@ func (col1 Color) BlendHcl(col2 Color, t float64) Color {
 	h1, c1, l1 := col1.Hcl()
 	h2, c2, l2 := col2.Hcl()
 
-	// A gray has no hue, so blend along the other color's hue.
-	if c1 <= achromaticChroma && c2 > achromaticChroma {
-		h1 = h2
-	} else if c2 <= achromaticChroma && c1 > achromaticChroma {
-		h2 = h1
-	}
-
-	// We know that h are both in [0..360]
-	return Hcl(interp_angle(h1, h2, t), c1+t*(c2-c1), l1+t*(l2-l1)).Clamped()
+	return Hcl(blendHue(h1, c1, h2, c2, t), c1+t*(c2-c1), l1+t*(l2-l1)).Clamped()
 }
 
 // LuvLch
@@ -1063,8 +1067,7 @@ func (col1 Color) BlendLuvLCh(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.LuvLCh()
 	l2, c2, h2 := col2.LuvLCh()
 
-	// We know that h are both in [0..360]
-	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), interp_angle(h1, h2, t))
+	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t))
 }
 
 /// OkLab ///
@@ -1151,13 +1154,5 @@ func (col1 Color) BlendOkLch(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.OkLch()
 	l2, c2, h2 := col2.OkLch()
 
-	// A gray has no hue, so blend along the other color's hue.
-	if c1 <= achromaticChroma && c2 > achromaticChroma {
-		h1 = h2
-	} else if c2 <= achromaticChroma && c1 > achromaticChroma {
-		h2 = h1
-	}
-
-	// We know that h are both in [0..360]
-	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), interp_angle(h1, h2, t)).Clamped()
+	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t)).Clamped()
 }
