@@ -7,6 +7,8 @@ The format of this file is based on [Keep a Changelog](https://keepachangelog.co
 but only releases after v1.0.3 properly adhere to it.
 
 ## [Unreleased]
+### Added
+- Constructors and decomposers for the `Okhsl` and `Okhsv` color spaces (#56)
 ### Changed
 - `BlendHcl` and `BlendOkLch` no longer clamp their result, matching the other blend functions. Use `IsValid` and `Clamped` to handle colors outside the sRGB gamut.
 ### Removed
