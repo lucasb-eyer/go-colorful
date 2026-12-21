@@ -335,3 +335,19 @@ func TestXyzD50ConsistentWithLabD50(t *testing.T) {
 		t.Errorf("White XyzD50() = (%v, %v, %v), want %v", x, y, z, D50)
 	}
 }
+
+// bradfordAdapt must agree with the CSS Color 4 D65ToD50 and D50ToD65 matrices.
+func TestBradfordAdaptMatchesCSS(t *testing.T) {
+	for _, xyz := range [][3]float64{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {0.2, 0.5, 0.9}} {
+		x1, y1, z1 := bradfordAdapt(xyz[0], xyz[1], xyz[2], D65, D50)
+		x2, y2, z2 := D65ToD50(xyz[0], xyz[1], xyz[2])
+		if math.Abs(x1-x2) > exactDelta || math.Abs(y1-y2) > exactDelta || math.Abs(z1-z2) > exactDelta {
+			t.Errorf("bradfordAdapt(%v, D65, D50) == %v, want %v", xyz, [3]float64{x1, y1, z1}, [3]float64{x2, y2, z2})
+		}
+		x1, y1, z1 = bradfordAdapt(xyz[0], xyz[1], xyz[2], D50, D65)
+		x2, y2, z2 = D50ToD65(xyz[0], xyz[1], xyz[2])
+		if math.Abs(x1-x2) > exactDelta || math.Abs(y1-y2) > exactDelta || math.Abs(z1-z2) > exactDelta {
+			t.Errorf("bradfordAdapt(%v, D50, D65) == %v, want %v", xyz, [3]float64{x1, y1, z1}, [3]float64{x2, y2, z2})
+		}
+	}
+}
