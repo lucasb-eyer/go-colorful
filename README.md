@@ -102,8 +102,8 @@ c = colorful.Luv(0.508371, -0.191194, -0.566991)
 c = colorful.Hcl(276.597997, 0.372566, 0.508371)
 c = colorful.OkLab(0.577227, -0.021391, -0.104452)
 c = colorful.OkLch(0.577227, 0.106620, 258.426453)
-c = colorful.Okhsl(258.426451, 0.548632, 0.509645)
-c = colorful.Okhsv(258.426451, 0.580382, 0.736509)
+c = colorful.Okhsl(258.426453, 0.548632, 0.509645)
+c = colorful.Okhsv(258.426453, 0.580390, 0.736509)
 fmt.Printf("RGB values: %v, %v, %v", c.R, c.G, c.B)
 ```
 
