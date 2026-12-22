@@ -32,14 +32,8 @@ func MakeColor(col color.Color) (Color, bool) {
 
 	// Since color.Color is alpha pre-multiplied, we need to divide the
 	// RGB values by alpha again in order to get back the original RGB.
-	r *= 0xffff
-	r /= a
-	g *= 0xffff
-	g /= a
-	b *= 0xffff
-	b /= a
-
-	return Color{float64(r) / 65535.0, float64(g) / 65535.0, float64(b) / 65535.0}, true
+	alpha := float64(a)
+	return Color{float64(r) / alpha, float64(g) / alpha, float64(b) / alpha}, true
 }
 
 // RGB255 returns the color as 8-bit components. Components outside [0..1] are
@@ -56,34 +50,64 @@ func (col Color) values() (float64, float64, float64) {
 	return col.R, col.G, col.B
 }
 
-// This is the tolerance used when comparing colors using AlmostEqualRgb.
+// This is the per-channel tolerance used when comparing colors using AlmostEqualRgb.
 const Delta = 1.0 / 255.0
 
-// achromaticChroma is the chroma at or below which a color counts as gray in
-// the cylindrical color spaces (HCL, LuvLCh and OkLch). Hue is undefined for a
-// gray, and sRGB grays only carry floating point rounding error, about 1e-15.
-const achromaticChroma = 1e-12
+// roundingTolerance generously bounds the floating point rounding error that
+// conversions leave in an R, G or B component, which is about 1e-15.
+const roundingTolerance = 1e-12
+
+// Hue is undefined for a gray, and a gray that went through rounding or a lower
+// precision has a meaningless one. These are the chromas at or below which a
+// color counts as gray.
+const (
+	// achromaticRounding only covers floating point rounding error, about 1e-15.
+	// The conversions to HCL, LuvLCh and OkLch use it to keep all precision.
+	achromaticRounding = 1e-12
+	// achromaticRgb is for max(R, G, B) - min(R, G, B). CSS Color 4 uses this
+	// value for the saturation of HSL. It is less than one step of a 16-bit color.
+	achromaticRgb = 1e-5
+	// achromaticLCh is for HCL and LuvLCh. It is the "powerless hue" epsilon of
+	// CSS Color 4 for LCH, where chroma is 100 times larger.
+	achromaticLCh = 0.0015 / 100.0
+	// achromaticOkLCh is the same for OkLch.
+	achromaticOkLCh = 0.000004
+)
 
 // chromaHue converts the Cartesian chroma components (a, b) into chroma and a
 // hue in degrees in [0..360). Grays get hue 0.
 func chromaHue(a, b float64) (c, h float64) {
 	c = math.Sqrt(sq(a) + sq(b))
-	if c > achromaticChroma {
-		h = math.Mod(57.29577951308232087721*math.Atan2(b, a)+360.0, 360.0) // Rad2Deg
+	if c > achromaticRounding {
+		h = math.Mod(math.Atan2(b, a)*180/math.Pi+360.0, 360.0)
 	}
 	return
 }
 
 // blendHue interpolates between the hues h1 and h2, in [0..360], of two colors
 // with chromas c1 and c2. A gray has no hue, so when exactly one of the colors
-// is gray, the blend keeps the other color's hue.
-func blendHue(h1, c1, h2, c2, t float64) float64 {
-	if c1 <= achromaticChroma && c2 > achromaticChroma {
+// is gray, with a chroma of at most achromatic, the blend keeps the other
+// color's hue.
+func blendHue(h1, c1, h2, c2, t, achromatic float64) float64 {
+	if c1 <= achromatic && c2 > achromatic {
 		h1 = h2
-	} else if c2 <= achromaticChroma && c1 > achromaticChroma {
+	} else if c2 <= achromatic && c1 > achromatic {
 		h2 = h1
 	}
 	return interp_angle(h1, h2, t)
+}
+
+// normalizeHue maps any hue in degrees to the equivalent hue in [0..360).
+func normalizeHue(h float64) float64 {
+	h = math.Mod(h, 360.0)
+	if h < 0.0 {
+		h += 360.0
+		// A tiny negative hue rounds up to exactly 360.
+		if h >= 360.0 {
+			h = 0.0
+		}
+	}
+	return h
 }
 
 // D65 is the default reference white point. It is derived from the chromaticity
@@ -96,11 +120,14 @@ var D65 = [3]float64{0.3127 / 0.3290, 1.0, (1.0 - 0.3127 - 0.3290) / 0.3290}
 // chromaticity (x=0.3457, y=0.3585) used by CSS Color Level 4.
 var D50 = [3]float64{0.3457 / 0.3585, 1.0, (1.0 - 0.3457 - 0.3585) / 0.3585}
 
-// Checks whether the color exists in RGB space, i.e. all values are in [0..1]
+// IsValid checks whether the color exists in RGB space, i.e. all values are in
+// [0..1]. It allows for floating point rounding error, so values can be outside
+// that range by up to 1e-12. Use Clamped if they must be strictly inside it.
 func (c Color) IsValid() bool {
-	return 0.0 <= c.R && c.R <= 1.0 &&
-		0.0 <= c.G && c.G <= 1.0 &&
-		0.0 <= c.B && c.B <= 1.0
+	valid := func(v float64) bool {
+		return -roundingTolerance <= v && v <= 1.0+roundingTolerance
+	}
+	return valid(c.R) && valid(c.G) && valid(c.B)
 }
 
 // clamp01 clamps from 0 to 1.
@@ -161,11 +188,14 @@ func (c1 Color) DistanceRiemersma(c2 Color) float64 {
 	return math.Sqrt((2+rAvg)*dR*dR + 4*dG*dG + (2+(1-rAvg))*dB*dB)
 }
 
-// Check for equality between colors within the tolerance Delta (1/255).
+// AlmostEqualRgb checks whether each of the R, G and B channels of the two
+// colors differs by at most the tolerance Delta (1/255), which is one step of an
+// 8-bit color.
 func (c1 Color) AlmostEqualRgb(c2 Color) bool {
-	return math.Abs(c1.R-c2.R)+
-		math.Abs(c1.G-c2.G)+
-		math.Abs(c1.B-c2.B) < 3.0*Delta
+	const tolerance = Delta + roundingTolerance
+	return math.Abs(c1.R-c2.R) <= tolerance &&
+		math.Abs(c1.G-c2.G) <= tolerance &&
+		math.Abs(c1.B-c2.B) <= tolerance
 }
 
 // You don't really want to use this, do you? Go for BlendLab, BlendLuv or BlendHcl.
@@ -179,31 +209,32 @@ func (c1 Color) BlendRgb(c2 Color, t float64) Color {
 }
 
 // Utility used by Hxx color-spaces for interpolating between two angles in [0,360].
+// It takes the shorter way around. Between opposite angles, it passes through the
+// angles between them, without crossing 0, like CSS Color Level 4.
 func interp_angle(a0, a1, t float64) float64 {
-	// Based on the answer here: http://stackoverflow.com/a/14498790/2366315
-	// With potential proof that it works here: http://math.stackexchange.com/a/2144499
-	delta := math.Mod(math.Mod(a1-a0, 360.0)+540, 360.0) - 180.0
+	delta := math.Mod(a1-a0, 360.0)
+	if delta > 180.0 {
+		delta -= 360.0
+	} else if delta < -180.0 {
+		delta += 360.0
+	}
 	return math.Mod(a0+t*delta+360.0, 360.0)
 }
 
 /// HSV ///
 ///////////
 // From http://en.wikipedia.org/wiki/HSL_and_HSV
-// Note that h is in [0..359] and s,v in [0..1]
+// Note that h is in [0..360) and s,v in [0..1]
 
-// Hsv returns the Hue [0..359], Saturation and Value [0..1] of the color.
+// Hsv returns the Hue [0..360), Saturation and Value [0..1] of the color.
 func (col Color) Hsv() (h, s, v float64) {
 	min := math.Min(math.Min(col.R, col.G), col.B)
 	v = math.Max(math.Max(col.R, col.G), col.B)
 	C := v - min
 
-	s = 0.0
-	if v != 0.0 {
+	// Grays get hue 0, instead of undefined as in wp.
+	if C > achromaticRgb {
 		s = C / v
-	}
-
-	h = 0.0 // We use 0 instead of undefined as in wp.
-	if min != v {
 		if v == col.R {
 			h = math.Mod((col.G-col.B)/C, 6.0)
 		}
@@ -213,17 +244,15 @@ func (col Color) Hsv() (h, s, v float64) {
 		if v == col.B {
 			h = (col.R-col.G)/C + 4.0
 		}
-		h *= 60.0
-		if h < 0.0 {
-			h += 360.0
-		}
+		h = normalizeHue(h * 60.0)
 	}
 	return
 }
 
-// Hsv creates a new Color given a Hue in [0..359], a Saturation and a Value in [0..1]
+// Hsv creates a new Color given a Hue in degrees, a Saturation and a Value in [0..1].
+// Hues outside [0..360) wrap around.
 func Hsv(H, S, V float64) Color {
-	Hp := H / 60.0
+	Hp := normalizeHue(H) / 60.0
 	C := V * S
 	X := C * (1.0 - math.Abs(math.Mod(Hp, 2.0)-1.0))
 
@@ -274,14 +303,17 @@ func (c1 Color) BlendHsv(c2 Color, t float64) Color {
 /// HSL ///
 ///////////
 
-// Hsl returns the Hue [0..359], Saturation [0..1], and Luminance (lightness) [0..1] of the color.
+// Hsl returns the Hue [0..360), Saturation [0..1], and Luminance (lightness) [0..1] of the color.
+//
+// HSL only covers the sRGB gamut, so call Clamped first if the color might be
+// outside it. Otherwise the saturation can be outside [0..1] or even infinite.
 func (col Color) Hsl() (h, s, l float64) {
 	min := math.Min(math.Min(col.R, col.G), col.B)
 	max := math.Max(math.Max(col.R, col.G), col.B)
 
 	l = (max + min) / 2
 
-	if min == max {
+	if max-min <= achromaticRgb {
 		s = 0
 		h = 0
 	} else {
@@ -299,17 +331,14 @@ func (col Color) Hsl() (h, s, l float64) {
 			h = 4.0 + (col.R-col.G)/(max-min)
 		}
 
-		h *= 60
-
-		if h < 0 {
-			h += 360
-		}
+		h = normalizeHue(h * 60)
 	}
 
 	return
 }
 
-// Hsl creates a new Color given a Hue in [0..359], a Saturation [0..1], and a Luminance (lightness) in [0..1]
+// Hsl creates a new Color given a Hue in degrees, a Saturation [0..1], and a Luminance (lightness) in [0..1].
+// Hues outside [0..360) wrap around.
 func Hsl(h, s, l float64) Color {
 	if s == 0 {
 		return Color{l, l, l}
@@ -329,7 +358,7 @@ func Hsl(h, s, l float64) Color {
 	}
 
 	t2 = 2*l - t1
-	h /= 360
+	h = normalizeHue(h) / 360
 	tr = h + 1.0/3.0
 	tg = h
 	tb = h - 1.0/3.0
@@ -448,7 +477,12 @@ func parseHexColor(r, g, b string, bits int, factor float64) (Color, error) {
 // http://www.sjbrown.co.uk/2004/05/14/gamma-correct-rendering/
 // http://www.brucelindbloom.com/Eqn_RGB_to_XYZ.html
 
+// Negative values, from colors outside the gamut, mirror the curve, as in CSS
+// Color Level 4.
 func linearize(v float64) float64 {
+	if v < 0 {
+		return -linearize(-v)
+	}
 	if v <= 0.04045 {
 		return v / 12.92
 	}
@@ -485,7 +519,12 @@ func (col Color) FastLinearRgb() (r, g, b float64) {
 	return
 }
 
+// Negative values, from colors outside the gamut, mirror the curve, as in CSS
+// Color Level 4.
 func delinearize(v float64) float64 {
+	if v < 0 {
+		return -delinearize(-v)
+	}
 	if v <= 0.0031308 {
 		return 12.92 * v
 	}
@@ -526,11 +565,21 @@ func FastLinearRgb(r, g, b float64) Color {
 	return Color{delinearize_fast(r), delinearize_fast(g), delinearize_fast(b)}
 }
 
+// xyzToLinearRgb converts XYZ to linear sRGB. It is the inverse of the matrix in
+// LinearRgbToXyz. Both match CSS Color 4,
+// https://www.w3.org/TR/css-color-4/#color-conversion-code
+var xyzToLinearRgb = [3][3]float64{
+	{3.2409699419045214, -1.5373831775700935, -0.49861076029300328},
+	{-0.96924363628087983, 1.8759675015077207, 0.041555057407175613},
+	{0.055630079696993609, -0.20397695888897657, 1.0569715142428786},
+}
+
 // XyzToLinearRgb converts from CIE XYZ-space to Linear RGB space.
 func XyzToLinearRgb(x, y, z float64) (r, g, b float64) {
-	r = 3.2409699419045214*x - 1.5373831775700935*y - 0.49861076029300328*z
-	g = -0.96924363628087983*x + 1.8759675015077207*y + 0.041555057407175613*z
-	b = 0.055630079696993609*x - 0.20397695888897657*y + 1.0569715142428786*z
+	m := &xyzToLinearRgb
+	r = m[0][0]*x + m[0][1]*y + m[0][2]*z
+	g = m[1][0]*x + m[1][1]*y + m[1][2]*z
+	b = m[2][0]*x + m[2][1]*y + m[2][2]*z
 	return
 }
 
@@ -632,8 +681,15 @@ func Xyy(x, y, Y float64) Color {
 // http://en.wikipedia.org/wiki/Lab_color_space#CIELAB-CIEXYZ_conversions
 // For L*a*b*, we need to L*a*b*<->XYZ->RGB and the first one is device dependent.
 
+// The constants of the CIE L* function: L* = kappa*Y up to Y = epsilon, and
+// 116*cbrt(Y) - 16 above it, for L* in [0..100].
+const (
+	kappa   = 24389.0 / 27.0  // (29/3)^3
+	epsilon = 216.0 / 24389.0 // (6/29)^3
+)
+
 func lab_f(t float64) float64 {
-	if t > 6.0/29.0*6.0/29.0*6.0/29.0 {
+	if t > epsilon {
 		return math.Cbrt(t)
 	}
 	return t/3.0*29.0/6.0*29.0/6.0 + 4.0/29.0
@@ -719,6 +775,9 @@ func (c1 Color) DistanceCIE76(c2 Color) float64 {
 
 // Uses the CIE94 formula to calculate color distance. More accurate than
 // DistanceLab, but also more work.
+//
+// The order matters: CIE94 weighs the differences by the chroma of a reference
+// color, which is cl here. Swapping the colors can change the distance a lot.
 func (cl Color) DistanceCIE94(cr Color) float64 {
 	l1, a1, b1 := cl.Lab()
 	l2, a2, b2 := cr.Lab()
@@ -742,7 +801,8 @@ func (cl Color) DistanceCIE94(cr Color) float64 {
 	deltaCab := c1 - c2
 
 	// Not taking Sqrt here for stability, and it's unnecessary.
-	deltaHab2 := sq(a1-a2) + sq(b1-b2) - sq(deltaCab)
+	// It is never negative in exact arithmetic, but rounding can make it so.
+	deltaHab2 := math.Max(0, sq(a1-a2)+sq(b1-b2)-sq(deltaCab))
 	sl := 1.0
 	sc := 1.0 + k1*c1
 	sh := 1.0 + k2*c1
@@ -861,8 +921,8 @@ func XyzToLuv(x, y, z float64) (l, a, b float64) {
 }
 
 func XyzToLuvWhiteRef(x, y, z float64, wref [3]float64) (l, u, v float64) {
-	if y/wref[1] <= 6.0/29.0*6.0/29.0*6.0/29.0 {
-		l = y / wref[1] * (29.0 / 3.0 * 29.0 / 3.0 * 29.0 / 3.0) / 100.0
+	if y/wref[1] <= epsilon {
+		l = y / wref[1] * kappa / 100.0
 	} else {
 		l = 1.16*math.Cbrt(y/wref[1]) - 0.16
 	}
@@ -894,7 +954,7 @@ func LuvToXyz(l, u, v float64) (x, y, z float64) {
 func LuvToXyzWhiteRef(l, u, v float64, wref [3]float64) (x, y, z float64) {
 	// y = wref[1] * lab_finv((l + 0.16) / 1.16)
 	if l <= 0.08 {
-		y = wref[1] * l * 100.0 * 3.0 / 29.0 * 3.0 / 29.0 * 3.0 / 29.0
+		y = wref[1] * l * 100.0 / kappa
 	} else {
 		y = wref[1] * cub((l+0.16)/1.16)
 	}
@@ -905,7 +965,7 @@ func LuvToXyzWhiteRef(l, u, v float64, wref [3]float64) (x, y, z float64) {
 		x = y * 9.0 * ubis / (4.0 * vbis)
 		z = y * (12.0 - 3.0*ubis - 20.0*vbis) / (4.0 * vbis)
 	} else {
-		x, y = 0.0, 0.0
+		x, z = 0.0, 0.0
 	}
 	return
 }
@@ -996,7 +1056,7 @@ func Hcl(h, c, l float64) Color {
 }
 
 func HclToLab(h, c, l float64) (L, a, b float64) {
-	H := 0.01745329251994329576 * h // Deg2Rad
+	H := h * math.Pi / 180
 	a = c * math.Cos(H)
 	b = c * math.Sin(H)
 	L = l
@@ -1017,7 +1077,7 @@ func (col1 Color) BlendHcl(col2 Color, t float64) Color {
 	h1, c1, l1 := col1.Hcl()
 	h2, c2, l2 := col2.Hcl()
 
-	return Hcl(blendHue(h1, c1, h2, c2, t), c1+t*(c2-c1), l1+t*(l2-l1))
+	return Hcl(blendHue(h1, c1, h2, c2, t, achromaticLCh), c1+t*(c2-c1), l1+t*(l2-l1))
 }
 
 // LuvLch
@@ -1049,7 +1109,7 @@ func LuvLCh(l, c, h float64) Color {
 }
 
 func LuvLChToLuv(l, c, h float64) (L, u, v float64) {
-	H := 0.01745329251994329576 * h // Deg2Rad
+	H := h * math.Pi / 180
 	u = c * math.Cos(H)
 	v = c * math.Sin(H)
 	L = l
@@ -1070,7 +1130,7 @@ func (col1 Color) BlendLuvLCh(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.LuvLCh()
 	l2, c2, h2 := col2.LuvLCh()
 
-	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t))
+	return LuvLCh(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t, achromaticLCh))
 }
 
 /// OkLab ///
@@ -1171,5 +1231,5 @@ func (col1 Color) BlendOkLch(col2 Color, t float64) Color {
 	l1, c1, h1 := col1.OkLch()
 	l2, c2, h2 := col2.OkLch()
 
-	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t))
+	return OkLch(l1+t*(l2-l1), c1+t*(c2-c1), blendHue(h1, c1, h2, c2, t, achromaticOkLCh))
 }

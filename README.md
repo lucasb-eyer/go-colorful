@@ -4,7 +4,7 @@ go-colorful
 [![Go Reference](https://pkg.go.dev/badge/github.com/lucasb-eyer/go-colorful.svg)](https://pkg.go.dev/github.com/lucasb-eyer/go-colorful)
 [![go reportcard](https://goreportcard.com/badge/github.com/lucasb-eyer/go-colorful)](https://goreportcard.com/report/github.com/lucasb-eyer/go-colorful)
 
-A library for playing with colors in Go. Supports Go 1.13 onwards.
+A library for playing with colors in Go. Supports the two most recent major Go releases.
 
 Why?
 ====
@@ -22,7 +22,7 @@ What?
 Go-Colorful stores colors in RGB and provides methods from converting these to various color-spaces. Currently supported colorspaces are:
 
 - **RGB:** All three of Red, Green and Blue in [0..1].
-- **HSL:** Hue in [0..360], Saturation and Luminance in [0..1]. For legacy reasons; please forget that it exists.
+- **HSL:** Hue in [0..360], Saturation and Luminance in [0..1]. For legacy reasons; please forget that it exists. Only covers sRGB, so use `Clamped` first on colors outside it.
 - **HSV:** Hue in [0..360], Saturation and Value in [0..1]. You're better off using HCL, see below.
 - **Hex RGB:** The "internet" color format, as in #FF00FF.
 - **Linear RGB:** See [gamma correct rendering](http://www.sjbrown.co.uk/2004/05/14/gamma-correct-rendering/).
@@ -36,8 +36,10 @@ Go-Colorful stores colors in RGB and provides methods from converting these to v
 - **HPLuv:** A variant of HSLuv. The color space is smoother, but only pastel colors can be included. Because the valid colors are limited, it's easy to get invalid Saturation values way above 1.0, indicating the color can't be represented in HPLuv because it's not pastel.
 - **Oklab:** A perceptual color space by Björn Ottosson that improves on CIE-L\*a\*b\* with better perceptual uniformity, especially for blue hues. L in [0..1], a and b roughly in [-0.5..0.5]. See [Oklab](https://bottosson.github.io/posts/oklab/).
 - **Oklch:** The cylindrical (polar) representation of Oklab, similar to HCL. L in [0..1], C roughly in [0..0.5], h° in [0..360].
-- **Okhsl:** An HSL-like space built on top of Oklab by Björn Ottosson, meant for color pickers. Unlike plain HSL it is perceptually uniform, and saturation is scaled so that 1.0 always lands on the sRGB gamut boundary. Hue in [0..360], Saturation and Lightness in [0..1]. See [Okhsl and Okhsv](https://bottosson.github.io/posts/colorpicker/).
-- **Okhsv:** The HSV-like counterpart of Okhsl, also from Björn Ottosson. Hue in [0..360], Saturation and Value in [0..1].
+- **Okhsl:** An HSL-like space built on top of Oklab by Björn Ottosson, meant for color pickers. Unlike plain HSL it is perceptually uniform, and saturation is scaled so that 1.0 always lands on the sRGB gamut boundary. Hue in [0..360], Saturation and Lightness in [0..1]. Only covers sRGB, so use `Clamped` first on colors outside it. See [Okhsl and Okhsv](https://bottosson.github.io/posts/colorpicker/).
+- **Okhsv:** The HSV-like counterpart of Okhsl, also from Björn Ottosson. Hue in [0..360], Saturation and Value in [0..1]. Like Okhsl, it only covers sRGB.
+- **Wide-gamut RGB:** Display P3, Adobe RGB (1998), ProPhoto RGB and Rec. 2020, called `DisplayP3`, `A98Rgb`, `ProPhotoRgb` and `Rec2020` in code. All components in [0..1]. They follow [CSS Color 4](https://www.w3.org/TR/css-color-4/#predefined), so Rec. 2020 uses a 2.4 gamma.
+- **CIE-XYZ D50:** CIE-XYZ relative to a D50 white, called `XyzD50` in code.
 
 For the colorspaces where it makes sense (XYZ, Lab, Luv, HCl), the
 [D65](http://en.wikipedia.org/wiki/Illuminant_D65) is used as reference white
@@ -116,9 +118,9 @@ x, y, z := c.Xyz()
 x, y, Y := c.Xyy()
 l, a, b := c.Lab()
 l, u, v := c.Luv()
-h, c, l := c.Hcl()
+h, C, l := c.Hcl()
 l, a, b = c.OkLab()
-l, c, h = c.OkLch()
+l, C, h = c.OkLch()
 h, s, l = c.Okhsl()
 h, s, v = c.Okhsv()
 ```
@@ -184,11 +186,11 @@ Running the above program shows that you should always prefer any of the CIE dis
 ```bash
 $ go run colordist.go
 DistanceRgb:       c1: 0.3803921568627451	and c2: 0.3858713931171159
-DistanceLab:       c1: 0.32048458312798056	and c2: 0.24397151758565272
-DistanceLuv:       c1: 0.5134369614199698	and c2: 0.2568692839860636
-DistanceCIE76:     c1: 0.32048458312798056	and c2: 0.24397151758565272
-DistanceCIE94:     c1: 0.19799168128511324	and c2: 0.12207136371167401
-DistanceCIEDE2000: c1: 0.17274551120971166	and c2: 0.10665210031428465
+DistanceLab:       c1: 0.3204283430472166	and c2: 0.24394983252897426
+DistanceLuv:       c1: 0.513335093034525	and c2: 0.2568418675304111
+DistanceCIE76:     c1: 0.3204283430472166	and c2: 0.24394983252897426
+DistanceCIE94:     c1: 0.19795553724680087	and c2: 0.12205964771343364
+DistanceCIEDE2000: c1: 0.17271192433346882	and c2: 0.10664096965523932
 ```
 
 It also shows that `DistanceLab` is more formally known as `DistanceCIE76` and
@@ -345,7 +347,7 @@ second is the fast one.
 
 ![Warm, fast warm, happy and fast happy random colors, respectively.](doc/colorgens/colorgens.png)
 
-Don't forget to initialize the random seed! You can see the code used for
+You can see the code used for
 generating this picture in `doc/colorgens/colorgens.go`.
 
 ### Getting random palettes
@@ -380,7 +382,7 @@ count, this function takes a `SoftPaletteSettings` object as argument. The
 interesting part here is its `CheckColor` member, which is a boolean function
 taking three floating points as arguments: `l`, `a` and `b`. This function
 should return `true` for colors which lie within the region you want and `false`
-otherwise. The other members are `Iteration`, which should be within [5..100]
+otherwise. The other members are `Iterations`, which should be within [5..100]
 where higher means slower but more exact palette, and `ManySamples` which you
 should set to `true` in case your `CheckColor` constraint rejects a large part
 of the color space.
@@ -393,7 +395,7 @@ func isbrowny(l, a, b float64) bool {
     return 10.0 < h && h < 50.0 && 0.1 < c && c < 0.5 && L < 0.5
 }
 // Since the above function is pretty restrictive, we set ManySamples to true.
-brownies := colorful.SoftPaletteEx(10, colorful.SoftPaletteSettings{isbrowny, 50, true})
+brownies, err := colorful.SoftPaletteEx(10, colorful.SoftPaletteSettings{isbrowny, 50, true})
 ```
 
 The following picture shows the palettes generated by all of these methods
@@ -409,11 +411,11 @@ Again, the code used for generating the above image is available as [doc/palette
 
 Sorting colors is not a well-defined operation.  For example, {dark blue, dark red, light blue, light red} is already sorted if darker colors should precede lighter colors but would need to be re-sorted as {dark red, light red, dark blue, light blue} if longer-wavelength colors should precede shorter-wavelength colors.
 
-Go-Colorful's `Sorted` function orders a list of colors so as to minimize the average distance between adjacent colors, including between the last and the first.  (`Sorted` does not necessarily find the true minimum, only a reasonably close approximation.)  The following picture, drawn by [doc/colorsort/colorsort.go](https://github.com/lucasb-eyer/go-colorful/blob/master/doc/colorsort/colorsort.go), illustrates `Sorted`'s behavior:
+Go-Colorful's `Sorted` function orders a list of colors so as to minimize the average distance between adjacent colors.  (`Sorted` does not necessarily find the true minimum, only a reasonably close approximation.)  The following picture, drawn by [doc/colorsort/colorsort.go](https://github.com/lucasb-eyer/go-colorful/blob/master/doc/colorsort/colorsort.go), illustrates `Sorted`'s behavior:
 
 ![Sorting colors](doc/colorsort/colorsort.png)
 
-The first row represents the input: a slice of 512 randomly chosen colors.  The second row shows the colors sorted in CIE-L\*C\*h° space, ordered first by lightness (L), then by hue angle (h), and finally by chroma (C).  Note that distracting pinstripes permeate the colors.  Sorting using *any* color space and *any* ordering of the channels yields a similar pinstriped pattern.  The third row of the image was sorted using Go-Colorful's `Sorted` function.  Although the colors do not appear to be in any particular order, the sequence at least appears smoother than the one sorted by channel.
+The first row represents the input: a slice of 512 randomly chosen colors.  The second row shows the colors sorted in CIE LCh(uv) space, ordered first by lightness (L), then by hue angle (h), and finally by chroma (C).  Note that distracting pinstripes permeate the colors.  Sorting using *any* color space and *any* ordering of the channels yields a similar pinstriped pattern.  The third row of the image was sorted using Go-Colorful's `Sorted` function.  Although the colors do not appear to be in any particular order, the sequence at least appears smoother than the one sorted by channel.
 
 
 ### Using linear RGB for computations
@@ -421,7 +423,11 @@ There are two methods for transforming RGB⟷Linear RGB: a fast and almost preci
 and a slow and precise one.
 
 ```go
-r, g, b := colorful.Hex("#FF0000").FastLinearRgb()
+c, err := colorful.Hex("#FF0000")
+if err != nil {
+    log.Fatal(err)
+}
+r, g, b := c.FastLinearRgb()
 ```
 
 TODO: describe some more.
@@ -440,8 +446,8 @@ l, a, b := c.LabWhiteRef(colorful.D50)
 ### Reading and writing colors from databases
 
 The type `HexColor` makes it easy to store colors as strings in a database. It
-implements the [https://godoc.org/database/sql#Scanner](database/sql.Scanner)
-and [database/sql/driver.Value](https://godoc.org/database/sql/driver.Value)
+implements the [database/sql.Scanner](https://pkg.go.dev/database/sql#Scanner)
+and [database/sql/driver.Valuer](https://pkg.go.dev/database/sql/driver#Valuer)
 interfaces which provide automatic type conversion. These methods are not
 built on TinyGo or js/wasm.
 
@@ -449,7 +455,7 @@ Example:
 
 ```go
 var hc HexColor
-_, err := db.QueryRow("SELECT '#ff0000';").Scan(&hc)
+err := db.QueryRow("SELECT '#ff0000';").Scan(&hc)
 // hc == HexColor{R: 1, G: 0, B: 0}; err == nil
 ```
 
@@ -467,7 +473,7 @@ They look like this:
 
 A: You're likely trying to generate and display colors that can't be represented by RGB,
 and thus monitors. When you're trying to convert, say, `Hcl(190.0, 1.0, 1.0).RGB255()`,
-you're asking for RGB values of `(-2105.254  300.680  286.185)`, which clearly don't exist.
+you're asking for RGB values of `(-209.244  300.678  286.185)`, which clearly don't exist.
 `RGB255`, `Hex` and `RGBA` clamp these to the nearest valid values, which gives a very
 different color than the one you asked for. Older versions wrapped around instead,
 which looked like a completely broken gradient. Either use values of colors which
@@ -492,7 +498,7 @@ You can use these in your conversions as follows:
 
 ```go
 col := // Get your color somehow
-l, a, b := XyzToLab(LinearRgbToXyz(col.FastLinearRgb()))
+l, a, b := colorful.XyzToLab(colorful.LinearRgbToXyz(col.FastLinearRgb()))
 ```
 
 If you need faster versions of `Distance*` and `Blend*` that make use of this fast approximation,

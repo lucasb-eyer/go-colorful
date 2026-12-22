@@ -141,3 +141,70 @@ func TestHSLuv(t *testing.T) {
 		}
 	}
 }
+
+// The hue difference must go the shorter way around the hue circle.
+func TestHSLuvDistanceWrapsHue(t *testing.T) {
+	spaces := []struct {
+		name string
+		make func(h, s, l float64) Color
+		dist func(Color, Color) float64
+	}{
+		{"HSLuv", HSLuv, Color.DistanceHSLuv},
+		{"HPLuv", HPLuv, Color.DistanceHPLuv},
+	}
+	for _, sp := range spaces {
+		for _, tt := range []struct{ h1, h2, diff float64 }{
+			{359, 1, 2},
+			{1, 359, 2},
+			{10, 200, 170},
+			{10, 180, 170},
+			{90, 270, 180},
+		} {
+			// For colors that differ only in hue, the distance is the hue
+			// difference / 100, times the saturation.
+			got := sp.dist(sp.make(tt.h1, 0.5, 0.5), sp.make(tt.h2, 0.5, 0.5))
+			if want := 0.5 * tt.diff / 100; !near(got, want, exactDelta) {
+				t.Errorf("Distance%s between hues %v and %v == %v, want %v", sp.name, tt.h1, tt.h2, got, want)
+			}
+		}
+	}
+}
+
+// Hue must not matter for grays, and matter little for colors close to gray.
+func TestHSLuvDistanceNearGray(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"#808080", "#7f8080"},
+		{"#7f8080", "#807f80"},
+		{"#ffffff", "#fffffe"},
+	} {
+		c1, c2 := fromHex(pair[0]), fromHex(pair[1])
+		// Without hue, the distance comes from saturation and lightness alone.
+		_, s1, l1 := c1.HSLuv()
+		_, s2, l2 := c2.HSLuv()
+		// The hues are at most 180 degrees apart.
+		max := math.Sqrt(s1*s2*sq(1.8) + sq(s1-s2) + sq(l1-l2))
+		if got := c1.DistanceHSLuv(c2); got > max+exactDelta {
+			t.Errorf("%v.DistanceHSLuv(%v) == %v, want at most %v", pair[0], pair[1], got, max)
+		}
+	}
+	gray, blue := fromHex("#808080"), fromHex("#8080ff")
+	_, s1, l1 := gray.HSLuv()
+	_, s2, l2 := blue.HSLuv()
+	if got, want := gray.DistanceHSLuv(blue), math.Sqrt(sq(s1-s2)+sq(l1-l2)); !near(got, want, exactDelta) {
+		t.Errorf("Distance between gray and blue == %v, want %v", got, want)
+	}
+}
+
+// HPLuv saturations above 1 must not make hue count for more.
+func TestHPLuvDistanceCapsSaturation(t *testing.T) {
+	red, green := fromHex("#ff0000"), fromHex("#00ff00")
+	h1, s1, l1 := red.HPLuv()
+	h2, s2, l2 := green.HPLuv()
+	if s1 <= 1 || s2 <= 1 {
+		t.Fatalf("Saturations are %v and %v, want both above 1", s1, s2)
+	}
+	want := math.Sqrt(sq((h1-h2)/100) + sq(s1-s2) + sq(l1-l2))
+	if got := red.DistanceHPLuv(green); !near(got, want, exactDelta) {
+		t.Errorf("Distance between red and green == %v, want %v", got, want)
+	}
+}

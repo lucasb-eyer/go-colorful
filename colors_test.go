@@ -581,7 +581,7 @@ var dists = []struct {
 	{Color{1.0, 1.0, 1.0}, Color{1.0, 1.0, 1.0}, 0.0, 0.0, 0.0},
 	{Color{0.0, 0.0, 0.0}, Color{0.0, 0.0, 0.0}, 0.0, 0.0, 0.0},
 
-	// Lab values from an older version of the table above.
+	// Arbitrary Lab values, some of them outside the sRGB gamut.
 	{Lab(1.000000, 0.000000, 0.000000), Lab(0.931390, -0.353319, -0.108946), 0.3760463784920684, 0.3760463784920684, 0.23528129011008392},
 	{Lab(0.720892, 0.651673, -0.422133), Lab(0.977637, -0.165795, 0.602017), 1.3353108808622056, 0.6546637749850668, 0.7517589635652258},
 	{Lab(0.590453, 0.332846, -0.637099), Lab(0.681085, 0.483884, 0.228328), 0.8831707248301428, 0.42541074998716033, 0.3768815349185327},
@@ -894,6 +894,249 @@ func TestBlendWithGray(t *testing.T) {
 				if math.Abs(got.R-want.R) > exactDelta || math.Abs(got.G-want.G) > exactDelta || math.Abs(got.B-want.B) > exactDelta {
 					t.Errorf("%s blend of %v and %v == %v, want %v", sp.name, gray, accent, got, want)
 				}
+			}
+		}
+	}
+}
+
+// BlendHsv must treat a gray with rounding error like the exact gray.
+func TestBlendHsvWithInexactGray(t *testing.T) {
+	accent, _ := Hex("#0066ff")
+	for i := 0; i <= 255; i++ {
+		v := float64(i) / 255.0
+		gray := Color{v, v, v}
+		for _, inexact := range []Color{
+			Lab(gray.Lab()),
+			OkLab(gray.OkLab()),
+			{v + 1e-16, v, v},
+			{v, v + 1e-15, v},
+		} {
+			if got, want := inexact.BlendHsv(accent, 0.5), gray.BlendHsv(accent, 0.5); !nearColor(got, want, exactDelta) {
+				t.Errorf("%v.BlendHsv(%v, 0.5) == %v, want %v", inexact, accent, got, want)
+			}
+			if got, want := accent.BlendHsv(inexact, 0.5), accent.BlendHsv(gray, 0.5); !nearColor(got, want, exactDelta) {
+				t.Errorf("%v.BlendHsv(%v, 0.5) == %v, want %v", accent, inexact, got, want)
+			}
+		}
+	}
+}
+
+// A red whose green is a rounding error below its blue has a hue just below
+// 360, which must neither round to 360 nor lose the color.
+func TestHueJustBelow360(t *testing.T) {
+	colors := []Color{{1, 0, 1e-17}, {0.4, 0, 1e-17}}
+	for i := 1; i <= 255; i++ {
+		red := Color{float64(i) / 255.0, 0, 0}
+		colors = append(colors, Lab(red.Lab()), OkLab(red.OkLab()))
+	}
+	for _, c := range colors {
+		if h, s, v := c.Hsv(); h < 0 || h >= 360 {
+			t.Errorf("%v.Hsv() has hue %v, want it in [0..360)", c, h)
+		} else if got := Hsv(h, s, v); !nearColor(got, c, exactDelta) {
+			t.Errorf("Hsv(%v.Hsv()) == %v", c, got)
+		}
+		if h, s, l := c.Hsl(); h < 0 || h >= 360 {
+			t.Errorf("%v.Hsl() has hue %v, want it in [0..360)", c, h)
+		} else if got := Hsl(h, s, l); !nearColor(got, c, exactDelta) {
+			t.Errorf("Hsl(%v.Hsl()) == %v", c, got)
+		}
+	}
+}
+
+// Hues a full turn apart are the same color.
+func TestHueWrapsAround(t *testing.T) {
+	for h := 0.0; h < 360; h += 15 {
+		for _, turn := range []float64{-720, -360, 360, 720} {
+			if got, want := Hsv(h+turn, 0.8, 0.6), Hsv(h, 0.8, 0.6); !nearColor(got, want, exactDelta) {
+				t.Errorf("Hsv(%v, 0.8, 0.6) == %v, want %v", h+turn, got, want)
+			}
+			if got, want := Hsl(h+turn, 0.8, 0.6), Hsl(h, 0.8, 0.6); !nearColor(got, want, exactDelta) {
+				t.Errorf("Hsl(%v, 0.8, 0.6) == %v, want %v", h+turn, got, want)
+			}
+		}
+	}
+}
+
+// Colors that only differ by rounding error must have a distance near zero,
+// not NaN.
+func TestDistanceOfNearlyIdenticalColors(t *testing.T) {
+	distances := []struct {
+		name string
+		f    func(Color, Color) float64
+	}{
+		{"DistanceLab", Color.DistanceLab},
+		{"DistanceCIE94", Color.DistanceCIE94},
+		{"DistanceCIEDE2000", Color.DistanceCIEDE2000},
+	}
+	for _, c := range roundTripColors() {
+		for _, c2 := range []Color{Lab(c.Lab()), Hcl(c.Hcl())} {
+			for _, dist := range distances {
+				// Written so that NaN fails.
+				if d := dist.f(c, c2); !(d <= exactDelta) {
+					t.Errorf("%v.%s(%v) == %v, want about 0", c, dist.name, c2, d)
+				}
+			}
+		}
+	}
+}
+
+// Each channel must be within the tolerance on its own.
+func TestAlmostEqualRgb(t *testing.T) {
+	c := Color{0.5, 0.5, 0.5}
+	for _, tt := range []struct {
+		dr, dg, db float64
+		want       bool
+	}{
+		{0, 0, 0, true},
+		{0.9, -0.9, 0.9, true},
+		{1, -1, 1, true},
+		{1.1, 0, 0, false},
+		{0, -1.1, 0, false},
+		{0, 0, 1.1, false},
+	} {
+		c2 := Color{c.R + tt.dr*Delta, c.G + tt.dg*Delta, c.B + tt.db*Delta}
+		if got := c.AlmostEqualRgb(c2); got != tt.want {
+			t.Errorf("%v.AlmostEqualRgb(%v) == %v, want %v", c, c2, got, tt.want)
+		}
+	}
+}
+
+// Neighboring 8-bit colors must be almost equal, and ones two steps apart not.
+func TestAlmostEqualRgb8Bit(t *testing.T) {
+	gray := func(v int) Color { return Color{float64(v) / 255, float64(v) / 255, float64(v) / 255} }
+	for v := 0; v < 255; v++ {
+		if !gray(v).AlmostEqualRgb(gray(v + 1)) {
+			t.Errorf("8-bit grays %v and %v are not almost equal", v, v+1)
+		}
+		if v < 254 && gray(v).AlmostEqualRgb(gray(v+2)) {
+			t.Errorf("8-bit grays %v and %v are almost equal", v, v+2)
+		}
+	}
+}
+
+// Conversions of valid colors must stay valid despite rounding error, but colors
+// that are really out of gamut must not be valid.
+func TestIsValidAllowsRoundingError(t *testing.T) {
+	for _, c := range roundTripColors() {
+		for _, got := range []Color{Hcl(c.Hcl()), LuvLCh(c.LuvLCh()), OkLch(c.OkLch())} {
+			if !got.IsValid() {
+				t.Errorf("%v from %v is not valid", got, c)
+			}
+		}
+	}
+	for _, c := range []Color{{-1e-9, 0, 0}, {0, 1 + 1e-9, 0}, {0, 0, math.NaN()}, {math.Inf(1), 0, 0}} {
+		if c.IsValid() {
+			t.Errorf("%v is valid", c)
+		}
+	}
+}
+
+// Swapping the colors must not change the midpoint, also for opposite hues.
+func TestBlendOppositeHues(t *testing.T) {
+	for h := 0.0; h < 180; h += 15 {
+		c1, c2 := Hsv(h, 1, 1), Hsv(h+180, 1, 1)
+		want := Hsv(h+90, 1, 1)
+		for _, got := range []Color{c1.BlendHsv(c2, 0.5), c2.BlendHsv(c1, 0.5)} {
+			if !nearColor(got, want, exactDelta) {
+				t.Errorf("Blend of hues %v and %v == %v, want %v", h, h+180, got, want)
+			}
+		}
+	}
+}
+
+// Black, white and grays with rounding error must have no saturation.
+func TestInexactGraysHaveNoSaturation(t *testing.T) {
+	for i := 0; i <= 20; i++ {
+		l := float64(i) / 20
+		for _, c := range []Color{Lab(l, 0, 0), OkLab(l, 0, 0), DisplayP3(l, l, l)} {
+			if h, s, _ := c.Hsl(); h != 0 || s != 0 {
+				t.Errorf("%v.Hsl() has hue %v and saturation %v, want 0", c, h, s)
+			}
+			if h, s, _ := c.Hsv(); h != 0 || s != 0 {
+				t.Errorf("%v.Hsv() has hue %v and saturation %v, want 0", c, h, s)
+			}
+		}
+	}
+}
+
+// Grays that were stored with 32-bit floats or 6 decimals must blend like the
+// exact gray, and not through the meaningless hue of the error. The largest
+// measured difference is 4.4e-6, for BlendOkLch.
+func TestBlendImpreciseGrays(t *testing.T) {
+	f32 := func(v float64) float64 { return float64(float32(v)) }
+	round6 := func(v float64) float64 { return math.Round(v*1e6) / 1e6 }
+	accent, _ := Hex("#0066ff")
+	for i := 0; i <= 255; i++ {
+		v := float64(i) / 255
+		gray := Color{v, v, v}
+		x, y, z := gray.Xyz()
+		l, a, b := gray.Lab()
+		for _, imprecise := range []Color{
+			Xyz(f32(x), f32(y), f32(z)),
+			Lab(round6(l), round6(a)-1e-6, round6(b)+1e-6),
+		} {
+			for _, bl := range []struct {
+				name string
+				f    func(Color, Color, float64) Color
+			}{
+				{"BlendHsv", Color.BlendHsv},
+				{"BlendHcl", Color.BlendHcl},
+				{"BlendLuvLCh", Color.BlendLuvLCh},
+				{"BlendOkLch", Color.BlendOkLch},
+			} {
+				// OkLab's cube root turns tiny errors in black into real colors.
+				if i == 0 && bl.name == "BlendOkLch" {
+					continue
+				}
+				if got, want := bl.f(imprecise, accent, 0.5), bl.f(gray, accent, 0.5); !nearColor(got, want, 5e-6) {
+					t.Errorf("%v.%s(%v, 0.5) == %v, want %v", imprecise, bl.name, accent, got, want)
+				}
+				if got, want := bl.f(accent, imprecise, 0.5), bl.f(accent, gray, 0.5); !nearColor(got, want, 5e-6) {
+					t.Errorf("%v.%s(%v, 0.5) == %v, want %v", accent, bl.name, imprecise, got, want)
+				}
+			}
+		}
+	}
+}
+
+// White with a little error must have no saturation, but the least colorful
+// 16-bit colors must keep theirs in HSL and HSV.
+func TestSaturationNearWhite(t *testing.T) {
+	white := Color{1, 1 - 6e-8, 1 - 3e-8}
+	for _, sp := range []struct {
+		name string
+		f    func(Color) (h, s, v float64)
+	}{
+		{"Hsl", Color.Hsl},
+		{"Hsv", Color.Hsv},
+		{"HSLuv", Color.HSLuv},
+		{"HPLuv", Color.HPLuv},
+		{"Okhsl", Color.Okhsl},
+		{"Okhsv", Color.Okhsv},
+	} {
+		if h, s, _ := sp.f(white); h != 0 || s != 0 {
+			t.Errorf("%v.%s() has hue %v and saturation %v, want 0", white, sp.name, h, s)
+		}
+	}
+	for _, c := range []Color{{1, 1, 65534.0 / 65535.0}, {1.0 / 65535.0, 0, 0}} {
+		if got := Hsl(c.Hsl()); !nearColor(got, c, exactDelta) {
+			t.Errorf("Hsl(%v.Hsl()) == %v", c, got)
+		}
+		if got := Hsv(c.Hsv()); !nearColor(got, c, exactDelta) {
+			t.Errorf("Hsv(%v.Hsv()) == %v", c, got)
+		}
+	}
+}
+
+// Undoing the alpha premultiplication must round to the nearest 8-bit value,
+// with halves rounding up.
+func TestMakeColorTranslucent(t *testing.T) {
+	for a := 1; a <= 255; a++ {
+		for v := 0; v <= a; v++ {
+			c, _ := MakeColor(color.RGBA{uint8(v), uint8(v), uint8(v), uint8(a)})
+			want := uint8((2*255*v + a) / (2 * a))
+			if r, g, b := c.RGB255(); r != want || g != want || b != want {
+				t.Errorf("Premultiplied %v with alpha %v == %v, want %v", v, a, r, want)
 			}
 		}
 	}

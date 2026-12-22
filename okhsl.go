@@ -268,10 +268,14 @@ func getCs(L, a, b float64) (c0, cmid, cmax float64) {
 // Okhsl returns the Okhsl representation of the color. The hue h is in degrees
 // [0..360), the same as OkLch's, and s and l are in [0..1]. Saturation 1 is
 // the edge of the sRGB gamut. Grays have hue 0.
+//
+// Okhsl only covers the sRGB gamut, so call Clamped first if the color might be
+// outside it. Otherwise s can be outside [0..1], and converting back can give a
+// different color.
 func (col Color) Okhsl() (h, s, l float64) {
 	L, a, b := col.OkLab()
 	C, h := chromaHue(a, b)
-	if C <= achromaticChroma {
+	if C <= achromaticOkLCh {
 		return 0, 0, toe(L)
 	}
 	c0, cmid, cmax := getCs(L, a/C, b/C)
@@ -328,10 +332,13 @@ func Okhsl(h, s, l float64) Color {
 
 // Okhsv returns the Okhsv representation of the color. The hue h is in degrees
 // [0..360), the same as OkLch's, and s and v are in [0..1]. Grays have hue 0.
+//
+// Okhsv only covers the sRGB gamut, so call Clamped first if the color might be
+// outside it. Otherwise s and v can be outside [0..1].
 func (col Color) Okhsv() (h, s, v float64) {
 	L, a, b := col.OkLab()
 	C, h := chromaHue(a, b)
-	if C <= achromaticChroma {
+	if C <= achromaticOkLCh {
 		return 0, 0, toe(L)
 	}
 	a_ := a / C

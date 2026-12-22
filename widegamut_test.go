@@ -187,7 +187,7 @@ func TestXyzD50WhiteBlack(t *testing.T) {
 ///////////////////////////////
 
 func TestA98TransferRoundtrip(t *testing.T) {
-	for v := 0.0; v <= 1.0; v += 0.01 {
+	for v := -1.5; v <= 1.5; v += 0.01 {
 		lin := linearizeA98(v)
 		back := delinearizeA98(lin)
 		if math.Abs(v-back) > exactDelta {
@@ -197,7 +197,7 @@ func TestA98TransferRoundtrip(t *testing.T) {
 }
 
 func TestProPhotoTransferRoundtrip(t *testing.T) {
-	for v := 0.0; v <= 1.0; v += 0.01 {
+	for v := -1.5; v <= 1.5; v += 0.01 {
 		lin := linearizeProPhoto(v)
 		back := delinearizeProPhoto(lin)
 		if math.Abs(v-back) > exactDelta {
@@ -207,11 +207,73 @@ func TestProPhotoTransferRoundtrip(t *testing.T) {
 }
 
 func TestRec2020TransferRoundtrip(t *testing.T) {
-	for v := 0.0; v <= 1.0; v += 0.01 {
+	for v := -1.5; v <= 1.5; v += 0.01 {
 		lin := linearizeRec2020(v)
 		back := delinearizeRec2020(lin)
 		if math.Abs(v-back) > exactDelta {
 			t.Errorf("Rec2020 transfer roundtrip: %v -> %v -> %v", v, lin, back)
+		}
+	}
+}
+
+// The transfer functions must match CSS Color 4, which mirrors them for negative
+// values. The expected values are the formulas in
+// https://drafts.csswg.org/css-color-4/#color-conversion-code (17 December 2026
+// draft), evaluated with 50 digits.
+func TestTransferFunctionsMatchCSS(t *testing.T) {
+	for _, tt := range []struct {
+		name        string
+		linearize   func(float64) float64
+		delinearize func(float64) float64
+		v, want     float64
+	}{
+		{"sRGB", linearize, delinearize, 0.01, 0.00077399380804953565},
+		{"sRGB", linearize, delinearize, 0.5, 0.21404114048223244},
+		{"sRGB", linearize, delinearize, 1.2, 1.5168374366863644},
+		{"ProPhoto", linearizeProPhoto, delinearizeProPhoto, 0.01, 0.000625},
+		{"ProPhoto", linearizeProPhoto, delinearizeProPhoto, 0.5, 0.28717458874925877},
+		{"ProPhoto", linearizeProPhoto, delinearizeProPhoto, 1.2, 1.3884372057637833},
+		{"Rec2020", linearizeRec2020, delinearizeRec2020, 0.01, 1.5848931924611134e-05},
+		{"Rec2020", linearizeRec2020, delinearizeRec2020, 0.5, 0.18946457081379975},
+		{"Rec2020", linearizeRec2020, delinearizeRec2020, 1.2, 1.5489414099829009},
+	} {
+		for _, sign := range []float64{1, -1} {
+			if got := tt.linearize(sign * tt.v); !near(got, sign*tt.want, exactDelta) {
+				t.Errorf("%s: linearize(%v) == %v, want %v", tt.name, sign*tt.v, got, sign*tt.want)
+			}
+			if got := tt.delinearize(sign * tt.want); !near(got, sign*tt.v, exactDelta) {
+				t.Errorf("%s: delinearize(%v) == %v, want %v", tt.name, sign*tt.want, got, sign*tt.v)
+			}
+		}
+	}
+}
+
+// Wide-gamut colors, inside and outside sRGB, must match CSS Color 4. The
+// expected values are the formulas and matrices in
+// https://drafts.csswg.org/css-color-4/#color-conversion-code (17 December 2026
+// draft), evaluated with 50 digits.
+func TestWideGamutToSRGBMatchesCSS(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		make func(r, g, b float64) Color
+		in   [3]float64
+		want Color
+	}{
+		{"DisplayP3", DisplayP3, [3]float64{0.5, 0.5, 0.5}, Color{0.5, 0.5, 0.5}},
+		{"DisplayP3", DisplayP3, [3]float64{0.2, 0.4, 0.8}, Color{0.1040564965457951, 0.40593247414535522, 0.82782546945555247}},
+		{"DisplayP3", DisplayP3, [3]float64{0, 1, 0}, Color{-0.51160498258534493, 1.0182656579378027, -0.31067462129058276}},
+		{"DisplayP3", DisplayP3, [3]float64{-0.2, 0.5, 1.1}, Color{-0.32948803936524484, 0.51107479060210004, 1.1400514802426547}},
+		{"Rec2020", Rec2020, [3]float64{0.5, 0.5, 0.5}, Color{0.4725, 0.4725, 0.4725}},
+		{"Rec2020", Rec2020, [3]float64{0.2, 0.4, 0.8}, Color{-0.29936181199662204, 0.37825919376461398, 0.82286641785304027}},
+		{"Rec2020", Rec2020, [3]float64{0, 1, 0}, Color{-0.79037462185541207, 1.0563024373687735, -0.35016350862456558}},
+		{"Rec2020", Rec2020, [3]float64{-0.2, 0.5, 1.1}, Color{-0.52488506905495369, 0.49206067478299126, 1.1542835841958776}},
+		{"ProPhotoRgb", ProPhotoRgb, [3]float64{0.5, 0.5, 0.5}, Color{0.57230675316393509, 0.57230675316393542, 0.57230675316393531}},
+		{"ProPhotoRgb", ProPhotoRgb, [3]float64{0.2, 0.4, 0.8}, Color{-0.51981057758319138, 0.50865057382812406, 0.87956427969577167}},
+		{"ProPhotoRgb", ProPhotoRgb, [3]float64{0, 1, 0}, Color{-0.86909505897190442, 1.0957185171941211, -0.42789834272788441}},
+		{"ProPhotoRgb", ProPhotoRgb, [3]float64{-0.2, 0.5, 1.1}, Color{-0.84634821901993007, 0.63655377554987003, 1.1352393828767602}},
+	} {
+		if got := tt.make(tt.in[0], tt.in[1], tt.in[2]); !nearColor(got, tt.want, exactDelta) {
+			t.Errorf("%s(%v) == %v, want %v", tt.name, tt.in, got, tt.want)
 		}
 	}
 }

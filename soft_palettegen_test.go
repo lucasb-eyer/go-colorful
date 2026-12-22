@@ -60,7 +60,7 @@ func TestConstraint(t *testing.T) {
 		}
 
 		l, a, b := col.Lab()
-		if l > 0.5 || a > 0.0 || b > 0.0 {
+		if l > 0.5+exactDelta || a > exactDelta || b > exactDelta {
 			t.Errorf("Color %v in constrained palette violates the constraint: %v (lab: %v)", icol, col, [3]float64{l, a, b})
 		}
 	}
@@ -83,6 +83,22 @@ func TestSoftPaletteConstrainedMean(t *testing.T) {
 		l, _, _ := palette[0].Lab()
 		if math.Abs(l-0.4) > 1e-6 {
 			t.Errorf("after %d iterations: lightness = %v, want 0.4", iterations, l)
+		}
+	}
+}
+
+// The samples must reach black, white and the most saturated blues.
+func TestSoftPaletteCoversGamut(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		check func(l, a, b float64) bool
+	}{
+		{"black", func(l, a, b float64) bool { return l < 0.005 }},
+		{"white", func(l, a, b float64) bool { return l > 0.995 }},
+		{"saturated blue", func(l, a, b float64) bool { return b < -1.001 }},
+	} {
+		if _, err := SoftPaletteEx(1, SoftPaletteSettings{CheckColor: tt.check, Iterations: 5, ManySamples: true}); err != nil {
+			t.Errorf("No palette for %s: %v", tt.name, err)
 		}
 	}
 }

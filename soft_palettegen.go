@@ -9,7 +9,7 @@ import (
 )
 
 // The algorithm works in L*a*b* color space and converts to RGB in the end.
-// L* in [0..1], a* and b* in [-1..1]
+// L* in [0..1], a* in [-1..1] and b* in [-1.1..1], which covers the sRGB gamut.
 type lab_t struct {
 	L, A, B float64
 }
@@ -40,19 +40,25 @@ func SoftPaletteExWithRand(colorsCount int, settings SoftPaletteSettings, rand R
 	}
 
 	// Sample the color space. These will be the points k-means is run on.
-	dl := 0.05
-	dab := 0.1
+	// The loops count whole steps, so that values such as l = 1 and a = 0 are exact.
+	stepsL := 20
+	stepsAB := 10
 	if settings.ManySamples {
-		dl = 0.01
-		dab = 0.05
+		stepsL = 100
+		stepsAB = 20
 	}
 
-	samples := make([]lab_t, 0, int(1.0/dl*2.0/dab*2.0/dab))
-	for l := 0.0; l <= 1.0; l += dl {
-		for a := -1.0; a <= 1.0; a += dab {
-			for b := -1.0; b <= 1.0; b += dab {
-				if check(lab_t{l, a, b}) {
-					samples = append(samples, lab_t{l, a, b})
+	var samples []lab_t
+	for il := 0; il <= stepsL; il++ {
+		for ia := -stepsAB; ia <= stepsAB; ia++ {
+			for ib := -stepsAB * 11 / 10; ib <= stepsAB; ib++ {
+				sample := lab_t{
+					float64(il) / float64(stepsL),
+					float64(ia) / float64(stepsAB),
+					float64(ib) / float64(stepsAB),
+				}
+				if check(sample) {
+					samples = append(samples, sample)
 				}
 			}
 		}
@@ -154,6 +160,11 @@ func SoftPaletteWithRand(colorsCount int, rand RandInterface) ([]Color, error) {
 func SoftPalette(colorsCount int) ([]Color, error) {
 	return SoftPaletteWithRand(colorsCount, getDefaultGlobalRand())
 }
+
+// LAB_DELTA was the tolerance for comparing colors in the palette generator.
+//
+// Deprecated: LAB_DELTA is no longer used and will be removed in v2.
+const LAB_DELTA = 1e-6
 
 func in(haystack []lab_t, upto int, needle lab_t) bool {
 	for i := 0; i < upto && i < len(haystack); i++ {

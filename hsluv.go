@@ -7,6 +7,10 @@ import "math"
 // Modified so that Saturation and Luminance are in [0..1] instead of [0..100].
 
 func LuvLChToHSLuv(l, c, h float64) (float64, float64, float64) {
+	if c <= achromaticLCh {
+		return 0, 0, clamp01(l)
+	}
+
 	// [-1..1] but the code expects it to be [-100..100]
 	c *= 100.0
 	l *= 100.0
@@ -38,6 +42,10 @@ func HSLuvToLuvLCh(h, s, l float64) (float64, float64, float64) {
 }
 
 func LuvLChToHPLuv(l, c, h float64) (float64, float64, float64) {
+	if c <= achromaticLCh {
+		return 0, 0, l
+	}
+
 	// [-1..1] but the code expects it to be [-100..100]
 	c *= 100.0
 	l *= 100.0
@@ -97,7 +105,7 @@ func (col Color) HSLuv() (h, s, l float64) {
 	return LuvLChToHSLuv(col.LuvLChWhiteRef(D65))
 }
 
-// HPLuv returns the Hue, Saturation and Luminance of the color in the HSLuv
+// HPLuv returns the Hue, Saturation and Luminance of the color in the HPLuv
 // color space. Hue in [0..360], a Saturation [0..1], and a Luminance
 // (lightness) in [0..1].
 //
@@ -107,36 +115,36 @@ func (col Color) HPLuv() (h, s, l float64) {
 	return LuvLChToHPLuv(col.LuvLChWhiteRef(D65))
 }
 
-// DistanceHSLuv calculates Euclidean distance in the HSLuv colorspace. No idea
-// how useful this is.
+// hslDistance is the distance that DistanceHSLuv and DistanceHPLuv document.
+func hslDistance(h1, s1, l1, h2, s2, l2 float64) float64 {
+	deltaH := math.Abs(h1 - h2)
+	deltaH = math.Min(deltaH, 360.0-deltaH) // The shorter way around.
+	// HPLuv saturations can be far above 1.
+	weight := math.Min(s1*s2, 1.0)
+	return math.Sqrt(weight*sq(deltaH/100.0) + sq(s1-s2) + sq(l1-l2))
+}
+
+// DistanceHSLuv calculates a distance in the HSLuv colorspace, similar to the
+// Euclidean distance. This is not a standard metric. For how different colors
+// look, use DistanceCIEDE2000 or DistanceLuv.
 //
-// The Hue value is divided by 100 before the calculation, so that H, S, and L
-// have the same relative ranges.
+// The Hue difference is divided by 100, so that H, S, and L have similar ranges.
+// It is also multiplied by the geometric mean of the Saturations, because hue
+// matters less the closer colors are to gray.
 func (c1 Color) DistanceHSLuv(c2 Color) float64 {
 	h1, s1, l1 := c1.HSLuv()
 	h2, s2, l2 := c2.HSLuv()
-	return math.Sqrt(sq((h1-h2)/100.0) + sq(s1-s2) + sq(l1-l2))
+	return hslDistance(h1, s1, l1, h2, s2, l2)
 }
 
-// DistanceHPLuv calculates Euclidean distance in the HPLuv colorspace. No idea
-// how useful this is.
-//
-// The Hue value is divided by 100 before the calculation, so that H, S, and L
-// have the same relative ranges.
+// DistanceHPLuv calculates a distance in the HPLuv colorspace, in the same way
+// as DistanceHSLuv. The factor for the Saturations is at most 1, since they can
+// be much larger than that in HPLuv.
 func (c1 Color) DistanceHPLuv(c2 Color) float64 {
 	h1, s1, l1 := c1.HPLuv()
 	h2, s2, l2 := c2.HPLuv()
-	return math.Sqrt(sq((h1-h2)/100.0) + sq(s1-s2) + sq(l1-l2))
+	return hslDistance(h1, s1, l1, h2, s2, l2)
 }
-
-var m = [3][3]float64{
-	{3.2409699419045214, -1.5373831775700935, -0.49861076029300328},
-	{-0.96924363628087983, 1.8759675015077207, 0.041555057407175613},
-	{0.055630079696993609, -0.20397695888897657, 1.0569715142428786},
-}
-
-const kappa = 903.2962962962963
-const epsilon = 0.0088564516790356308
 
 func maxChromaForLH(l, h float64) float64 {
 	hRad := h / 360.0 * math.Pi * 2.0
@@ -150,22 +158,29 @@ func maxChromaForLH(l, h float64) float64 {
 	return minLength
 }
 
+// getBounds returns the lines, as slope and intercept in the (u, v) plane, that
+// bound the sRGB gamut at lightness l, which is in [0..100]. There are two for
+// each of R, G and B: where the linear component is 0 and where it is 1.
+//
+// With un and vn of the D65 white, and U = u/(13*l) + un and V = v/(13*l) + vn,
+// CIELUV gives X = Y*9*U/(4*V) and Z = Y*(12 - 3*U - 20*V)/(4*V). The lines are
+// the solution for v of m[0]*X + m[1]*Y + m[2]*Z = limit, where m is a row of
+// xyzToLinearRgb. This is the derivation of the HSLuv reference,
+// https://github.com/hsluv/hsluv/blob/main/math/hsluv.mac
 func getBounds(l float64) [6][2]float64 {
-	var sub2 float64
 	var ret [6][2]float64
-	sub1 := math.Pow(l+16.0, 3.0) / 1560896.0
-	if sub1 > epsilon {
-		sub2 = sub1
-	} else {
-		sub2 = l / kappa
+	y := cub((l + 16.0) / 116.0)
+	if y <= epsilon {
+		y = l / kappa
 	}
-	for i := range m {
+	un, vn := xyz_to_uv(D65[0], D65[1], D65[2])
+	for i, m := range xyzToLinearRgb {
 		for k := 0; k < 2; k++ {
-			top1 := (284517.0*m[i][0] - 94839.0*m[i][2]) * sub2
-			top2 := (838422.0*m[i][2]+769860.0*m[i][1]+731718.0*m[i][0])*l*sub2 - 769860.0*float64(k)*l
-			bottom := (632260.0*m[i][2]-126452.0*m[i][1])*sub2 + 126452.0*float64(k)
-			ret[i*2+k][0] = top1 / bottom
-			ret[i*2+k][1] = top2 / bottom
+			limit := float64(k)
+			slope := (9.0*m[0] - 3.0*m[2]) * y
+			intercept := 13.0 * l * ((9.0*un*m[0]+4.0*vn*m[1]+(12.0-3.0*un-20.0*vn)*m[2])*y - 4.0*vn*limit)
+			divisor := (20.0*m[2]-4.0*m[1])*y + 4.0*limit
+			ret[i*2+k] = [2]float64{slope / divisor, intercept / divisor}
 		}
 	}
 	return ret

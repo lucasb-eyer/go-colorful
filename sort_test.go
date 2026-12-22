@@ -27,3 +27,26 @@ func TestSortSimple(t *testing.T) {
 		}
 	}
 }
+
+// Duplicate colors give many equal distances, which must not make the order
+// change from call to call.
+func TestSortIsDeterministic(t *testing.T) {
+	var in []Color
+	for i := 0; i < 2; i++ {
+		for r := 0.0; r <= 1; r += 0.5 {
+			for g := 0.0; g <= 1; g += 0.5 {
+				for b := 0.0; b <= 1; b += 0.5 {
+					in = append(in, Color{r, g, b})
+				}
+			}
+		}
+	}
+	want := Sorted(in)
+	for i := 0; i < 20; i++ {
+		for j, c := range Sorted(in) {
+			if c != want[j] {
+				t.Fatalf("Call %v returned %v at index %v, want %v", i+2, c, j, want[j])
+			}
+		}
+	}
+}

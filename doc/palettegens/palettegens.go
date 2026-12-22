@@ -5,16 +5,13 @@ import "github.com/lucasb-eyer/go-colorful"
 import "image"
 import "image/draw"
 import "image/png"
-import "math/rand"
 import "os"
-import "time"
 
 func main() {
 	colors := 10
 	blockw := 40
 	space := 5
 
-	rand.Seed(time.Now().UTC().UnixNano())
 	img := image.NewRGBA(image.Rect(0, 0, colors*blockw+space*(colors-1), 6*blockw+8*space))
 
 	warm, err := colorful.WarmPalette(colors)

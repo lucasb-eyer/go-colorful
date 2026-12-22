@@ -8,8 +8,8 @@ Run with `uv run doc/fast_linear_fit.py`. It prints the coefficients and
 writes doc/approx-quality.png.
 
 Each polynomial minimizes the largest absolute error over its segment (a
-minimax fit), found with Lawson's algorithm. The segments and degrees keep
-the cost of the earlier Taylor expansions. Below the thresholds of the sRGB
+minimax fit), found with Lawson's algorithm. The segments and degrees
+balance speed and accuracy. Below the thresholds of the sRGB
 transfer function (IEC 61966-2-1), the curve is linear, and the Go code
 computes it exactly.
 """

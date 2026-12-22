@@ -1,6 +1,6 @@
 // This program generates an example of go-colorful's Sorted function.  It
 // produces an image with three stripes of color.  The first is unsorted.
-// The second is sorted in the CIE-L\*C\*h° space, ordered primarily by
+// The second is sorted in the CIE LCh(uv) space, ordered primarily by
 // lightness, then by hue angle, and finally by chroma.  The third is
 // sorted using colorful.Sorted.
 

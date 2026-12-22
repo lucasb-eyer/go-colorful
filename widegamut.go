@@ -204,6 +204,9 @@ func (c1 Color) BlendA98Rgb(c2 Color, t float64) Color {
 // ProPhoto RGB (ROMM RGB) uses D50 illuminant.
 
 func linearizeProPhoto(v float64) float64 {
+	if v < 0 {
+		return -linearizeProPhoto(-v)
+	}
 	if v <= 16.0/512.0 {
 		return v / 16.0
 	}
@@ -211,6 +214,9 @@ func linearizeProPhoto(v float64) float64 {
 }
 
 func delinearizeProPhoto(v float64) float64 {
+	if v < 0 {
+		return -delinearizeProPhoto(-v)
+	}
 	if v < 1.0/512.0 {
 		return 16.0 * v
 	}
@@ -225,16 +231,16 @@ func ProPhotoRgbToLinearRgb(r, g, b float64) (rl, gl, bl float64) {
 }
 
 func LinearProPhotoRgbToXyzD50(r, g, b float64) (x, y, z float64) {
-	x = 0.7977604896723027*r + 0.13518583717574031*g + 0.0313493495815248*b
-	y = 0.2880711282292934*r + 0.7118432178101014*g + 0.00008565396060525902*b
+	x = 0.7977666449006423*r + 0.13518129740053308*g + 0.0313477341283922*b
+	y = 0.2880748288194013*r + 0.711835234241873*g + 0.00008993693872564*b
 	z = 0.8251046025104602 * b
 	return
 }
 
 func XyzD50ToLinearProPhotoRgb(x, y, z float64) (r, g, b float64) {
-	r = 1.3457989731028281*x - 0.25558010007997534*y - 0.05110628506753401*z
-	g = -0.5446224939028347*x + 1.5082327413132781*y + 0.02053603239147973*z
-	b = 1.2119675456389454 * z
+	r = 1.3457868816471583*x - 0.25557208737979464*y - 0.05110186497554526*z
+	g = -0.5446307051249019*x + 1.5082477428451468*y + 0.02052744743642139*z
+	b = 1.2119675456389452 * z
 	return
 }
 
@@ -266,25 +272,22 @@ func (c1 Color) BlendProPhotoRgb(c2 Color, t float64) Color {
 
 /// Rec. 2020 ///
 /////////////////
-// ITU-R BT.2020 color space.
-
-const (
-	rec2020Alpha = 1.09929682680944
-	rec2020Beta  = 0.018053968510807
-)
+// ITU-R BT.2020 color space. Like CSS, this uses the transfer function of
+// BT.2020 displays, the 2.4 gamma of ITU-R BT.1886, and not the one BT.2020
+// defines for cameras.
 
 func linearizeRec2020(v float64) float64 {
-	if v < rec2020Beta*4.5 {
-		return v / 4.5
+	if v < 0 {
+		return -linearizeRec2020(-v)
 	}
-	return math.Pow((v+rec2020Alpha-1)/rec2020Alpha, 1.0/0.45)
+	return math.Pow(v, 2.4)
 }
 
 func delinearizeRec2020(v float64) float64 {
-	if v < rec2020Beta {
-		return 4.5 * v
+	if v < 0 {
+		return -delinearizeRec2020(-v)
 	}
-	return rec2020Alpha*math.Pow(v, 0.45) - (rec2020Alpha - 1)
+	return math.Pow(v, 1.0/2.4)
 }
 
 func Rec2020ToLinearRgb(r, g, b float64) (rl, gl, bl float64) {
