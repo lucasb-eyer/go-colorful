@@ -7,6 +7,8 @@ The format of this file is based on [Keep a Changelog](https://keepachangelog.co
 but only releases after v1.0.3 properly adhere to it.
 
 ## [Unreleased]
+
+## [1.5.0] - 2026-12-21
 ### Added
 - Constructors and decomposers for the `Okhsl` and `Okhsv` color spaces (#56)
 - `DistanceOkLab`, using the ΔEOKr2 formula of CSS Color 4
