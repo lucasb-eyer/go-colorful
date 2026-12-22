@@ -23,14 +23,14 @@ Go-Colorful stores colors in RGB and provides methods from converting these to v
 
 - **RGB:** All three of Red, Green and Blue in [0..1].
 - **HSL:** Hue in [0..360], Saturation and Luminance in [0..1]. For legacy reasons; please forget that it exists. Only covers sRGB, so use `Clamped` first on colors outside it.
-- **HSV:** Hue in [0..360], Saturation and Value in [0..1]. You're better off using HCL, see below.
+- **HSV:** Hue in [0..360], Saturation and Value in [0..1]. You're better off using Oklch or Okhsv, see below.
 - **Hex RGB:** The "internet" color format, as in #FF00FF.
 - **Linear RGB:** See [gamma correct rendering](http://www.sjbrown.co.uk/2004/05/14/gamma-correct-rendering/).
 - **CIE-XYZ:** CIE's standard color space, almost in [0..1].
 - **CIE-xyY:** encodes chromacity in x and y and luminance in Y, all in [0..1]
 - **CIE-L\*a\*b\*:** A *perceptually uniform* color space, i.e. distances are meaningful. L\* in [0..1] and a\*, b\* almost in [-1..1].
 - **CIE-L\*u\*v\*:** Very similar to CIE-L\*a\*b\*, there is [no consensus](http://en.wikipedia.org/wiki/CIELUV#Historical_background) on which one is "better".
-- **CIE-L\*C\*h° (HCL):** This is generally the [most useful](http://vis4.net/blog/posts/avoid-equidistant-hsv-colors/) one; CIE-L\*a\*b\* space in polar coordinates, i.e. a *better* HSV. H° is in [0..360], C\* almost in [0..1] and L\* as in CIE-L\*a\*b\*.
+- **CIE-L\*C\*h° (HCL):** CIE-L\*a\*b\* space in polar coordinates, i.e. a [*better* HSV](http://vis4.net/blog/posts/avoid-equidistant-hsv-colors/). Oklch is the more modern version of the same idea. H° is in [0..360], C\* almost in [0..1] and L\* as in CIE-L\*a\*b\*.
 - **CIE LCh(uv):** Called `LuvLCh` in code, this is a cylindrical transformation of the CIE-L\*u\*v\* color space. Like HCL above: H° is in [0..360], C\* almost in [0..1] and L\* as in CIE-L\*u\*v\*.
 - **HSLuv:** The better alternative to HSL, see [here](https://www.hsluv.org/) and [here](https://www.kuon.ch/post/2020-03-08-hsluv/). Hue in [0..360], Saturation and Luminance in [0..1].
 - **HPLuv:** A variant of HSLuv. The color space is smoother, but only pastel colors can be included. Because the valid colors are limited, it's easy to get invalid Saturation values way above 1.0, indicating the color can't be represented in HPLuv because it's not pastel.
@@ -61,13 +61,20 @@ Nice, but what's it useful for?
 
 So which colorspace should I use?
 =================================
-It depends on what you want to do. I think the folks from *I want hue* are
-on-spot when they say that RGB fits to how *screens produce* color, CIE L\*a\*b\*
-fits how *humans perceive* color and HCL fits how *humans think* colors.
+Generally, use one of the Ok color spaces. They are newer than the CIE ones, and
+better at keeping the hue and brightness of a color steady while you change
+something else about it. CSS also blends in Oklab by default,
+except between legacy sRGB colors such as hex codes.
 
-Whenever you'd use HSV, rather go for CIE-L\*C\*h°. for fixed lightness L\* and
-chroma C\* values, the hue angle h° rotates through colors of the same
-perceived brightness and intensity.
+- **Blending and gradients:** Oklab, or Oklch if you want to go through the hues in between.
+- **Picking or adjusting colors:** Oklch. For a fixed lightness L and chroma C, the
+  hue angle h° rotates through colors of about the same perceived brightness and intensity.
+- **Color pickers and random colors:** Okhsl or Okhsv. They work like HSL and HSV, and
+  values in their range give valid sRGB colors, apart from tiny overshoots next to pure blue.
+- **Comparing colors:** `DistanceCIEDE2000`, or the faster `DistanceOkLab`, see [below](#comparing-colors).
+
+The CIE spaces are still the right choice when you need to match other software or
+data that uses them. Avoid HSL and HSV unless you need speed or compatibility.
 
 How?
 ====
@@ -149,8 +156,10 @@ to recover them. In such a case `MakeColor` will return `false` as its second va
 In the RGB color space, the Euclidean distance between colors *doesn't* correspond
 to visual/perceptual distance. This means that two pairs of colors which have the
 same distance in RGB space can look much further apart. This is fixed by the
-CIE-L\*a\*b\*, CIE-L\*u\*v\* and CIE-L\*C\*h° color spaces.
-Thus you should only compare colors in any of these space.
+CIE-L\*a\*b\*, CIE-L\*u\*v\*, CIE-L\*C\*h° and Oklab color spaces.
+Thus you should only compare colors in any of these space. `DistanceCIEDE2000` is the
+most accurate. `DistanceOkLab` is a faster alternative. It uses the
+[ΔEOKr2 formula](https://drafts.csswg.org/css-color-4/#color-difference-OK2r) of CSS Color 4.
 (Note that the distance in CIE-L\*a\*b\* and CIE-L\*C\*h° are the same, since it's the same space but in cylindrical coordinates)
 
 ![Color distance comparison](doc/colordist/colordist.png)
@@ -158,7 +167,7 @@ Thus you should only compare colors in any of these space.
 The two colors shown on the top look much more different than the two shown on
 the bottom. Still, in RGB space, their distance is the same.
 Here is a little example program which shows the distances between the top two
-and bottom two colors in RGB, CIE-L\*a\*b\* and CIE-L\*u\*v\* space. You can find it in `doc/colordist/colordist.go`.
+and bottom two colors in RGB, CIE-L\*a\*b\*, CIE-L\*u\*v\* and Oklab space. You can find it in `doc/colordist/colordist.go`.
 
 ```go
 package main
@@ -178,10 +187,11 @@ func main() {
 	fmt.Printf("DistanceCIE76:     c1: %v\tand c2: %v\n", c1a.DistanceCIE76(c1b), c2a.DistanceCIE76(c2b))
 	fmt.Printf("DistanceCIE94:     c1: %v\tand c2: %v\n", c1a.DistanceCIE94(c1b), c2a.DistanceCIE94(c2b))
 	fmt.Printf("DistanceCIEDE2000: c1: %v\tand c2: %v\n", c1a.DistanceCIEDE2000(c1b), c2a.DistanceCIEDE2000(c2b))
+	fmt.Printf("DistanceOkLab:     c1: %v\tand c2: %v\n", c1a.DistanceOkLab(c1b), c2a.DistanceOkLab(c2b))
 }
 ```
 
-Running the above program shows that you should always prefer any of the CIE distances:
+Running the above program shows that you should always prefer any of the CIE or Oklab distances:
 
 ```bash
 $ go run colordist.go
@@ -191,6 +201,7 @@ DistanceLuv:       c1: 0.513335093034525	and c2: 0.2568418675304111
 DistanceCIE76:     c1: 0.3204283430472166	and c2: 0.24394983252897426
 DistanceCIE94:     c1: 0.19795553724680087	and c2: 0.12205964771343364
 DistanceCIEDE2000: c1: 0.17271192433346882	and c2: 0.10664096965523932
+DistanceOkLab:     c1: 0.35003631857782985	and c2: 0.10586858162670942
 ```
 
 It also shows that `DistanceLab` is more formally known as `DistanceCIE76` and
@@ -205,21 +216,31 @@ Blending is highly connected to distance, since it basically "walks through" the
 colorspace thus, if the colorspace maps distances well, the walk is "smooth".
 
 Colorful comes with blending functions in RGB, HSV, Oklab, Oklch, and any of the CIE-LAB spaces.
-Of course, you'd rather want to use the blending functions of the LAB spaces since
-these spaces map distances well but, just in case, here is an example showing
-you how the blendings (`#fdffcc` to `#242a42`) are done in the various spaces:
+`BlendOkLab` is the best default:
+
+```go
+c1, _ := colorful.Hex("#0000ff")
+c2, _ := colorful.Hex("#ffffff")
+c1.BlendOkLab(c2, 0.5).Hex() // #74a3ff, a light blue
+c1.BlendLab(c2, 0.5).Hex()   // #b38bff, which is purple
+```
+
+`BlendOkLch` keeps the colors more vivid by going around the hue circle, so other
+hues can appear in between.
+
+Here is an example showing you how the blendings (`#fdffcc` to `#242a42`) are done
+in the various spaces:
 
 ![Blending colors in different spaces.](doc/colorblend/colorblend.png)
 
-What you see is that HSV is really bad: it adds some green, which is not present
+What you see is that HSV is really bad: it adds a strong green, which is not present
 in the original colors at all! RGB is much better, but it stays light a little
-too long. LUV and LAB both hit the right lightness but LAB has a little more
-color. HCL works in the same vein as HSV (both cylindrical interpolations) but
-it does it right in that there is no green appearing and the lightness changes
-in a linear manner.
+too long. LUV, LAB and Oklab all hit the right lightness and look similar for these
+colors. HCL and Oklch go around the hue circle like HSV, so they pass through green
+and blue too, but their lightness changes in a linear manner.
 
 While this seems all good, you need to know one thing: When interpolating in any
-of the CIE color spaces, you might get invalid RGB colors, i.e. colors outside
+of the CIE or Ok color spaces, you might get invalid RGB colors, i.e. colors outside
 the sRGB gamut! This is important if the starting and ending colors are user-input
 or random. An example of where this happens is when blending between `#eeef61` and
 `#1e3140`.
@@ -234,7 +255,7 @@ clamped:
 ![Invalid RGB colors, marked with a white corner, clamped to the valid range.](doc/colorblend/clamped.png)
 
 The following is the code creating the above two images; it can be found in `doc/colorblend/colorblend.go`.
-Row labels were added afterwards in GIMP.
+The row labels are added by `doc/colorblend/label.sh`, which uses ImageMagick.
 
 ```go
 package main
@@ -270,7 +291,7 @@ func main() {
 func blend(c1, c2 colorful.Color, filename string) error {
 	blocks := 10
 	blockw := 40
-	img := image.NewRGBA(image.Rect(0, 0, blocks*blockw, 200))
+	img := image.NewRGBA(image.Rect(0, 0, blocks*blockw, 7*40))
 
 	for i := 0; i < blocks; i++ {
 		t := float64(i) / float64(blocks-1)
@@ -280,6 +301,8 @@ func blend(c1, c2 colorful.Color, filename string) error {
 			c1.BlendRgb(c2, t),
 			c1.BlendLab(c2, t),
 			c1.BlendHcl(c2, t),
+			c1.BlendOkLab(c2, t),
+			c1.BlendOkLch(c2, t),
 		} {
 			block := image.Rect(i*blockw, row*40, (i+1)*blockw, (row+1)*40)
 			draw.Draw(img, block, &image.Uniform{c}, image.Point{}, draw.Src)
@@ -312,21 +335,21 @@ func markCorner(img *image.RGBA, r image.Rectangle) {
 A very common reason to blend colors is creating gradients. There is an example
 program in [doc/gradientgen.go](doc/gradientgen/gradientgen.go); it doesn't use any API
 which hasn't been used in the previous example code, so I won't bother pasting
-the code in here. Just look at that gorgeous gradient it generated in HCL space:
+the code in here. Just look at that gorgeous gradient it generated in Oklab space:
 
-!["Spectral" colorbrewer gradient in HCL space.](doc/gradientgen/gradientgen.png)
+!["Spectral" colorbrewer gradient in Oklab space.](doc/gradientgen/gradientgen.png)
 
 ### Getting random colors
 It is sometimes necessary to generate random colors. You could simply do this
 on your own by generating colors with random values. By restricting the random
-values to a range smaller than [0..1] and using a space such as CIE-H\*C\*l° or
-HSV, you can generate both random shades of a color or random colors of a
-lightness:
+values to a range smaller than [0..1] and using a space such as Okhsl, you can
+generate both random shades of a color or random colors of a lightness. These
+stay inside sRGB, apart from rare, tiny overshoots next to pure blue:
 
 ```go
-random_blue := colorful.Hcl(180.0+rand.Float64()*50.0, 0.2+rand.Float64()*0.8, 0.3+rand.Float64()*0.7)
-random_dark := colorful.Hcl(rand.Float64()*360.0, rand.Float64(), rand.Float64()*0.4)
-random_light := colorful.Hcl(rand.Float64()*360.0, rand.Float64(), 0.6+rand.Float64()*0.4)
+random_blue := colorful.Okhsl(230.0+rand.Float64()*35.0, 0.2+rand.Float64()*0.8, 0.3+rand.Float64()*0.6)
+random_dark := colorful.Okhsl(rand.Float64()*360.0, rand.Float64(), rand.Float64()*0.4)
+random_light := colorful.Okhsl(rand.Float64()*360.0, rand.Float64(), 0.6+rand.Float64()*0.4)
 ```
 
 Since getting random "warm" and "happy" colors is quite a common task, there
@@ -419,18 +442,30 @@ The first row represents the input: a slice of 512 randomly chosen colors.  The 
 
 
 ### Using linear RGB for computations
-There are two methods for transforming RGB⟷Linear RGB: a fast and almost precise one,
-and a slow and precise one.
+RGB values are not proportional to the amount of light: `#808080` is about half of
+`#ffffff` in value, but only gives off about 22% as much light. In linear RGB they are
+proportional, so use it for calculations with light, such as resizing or blurring
+images, adding up light sources, or simulating what happens when lights mix. Convert
+to linear RGB, calculate, then convert back:
 
 ```go
-c, err := colorful.Hex("#FF0000")
-if err != nil {
-    log.Fatal(err)
-}
-r, g, b := c.FastLinearRgb()
+red := colorful.Color{1, 0, 0}
+green := colorful.Color{0, 1, 0}
+
+r1, g1, b1 := red.LinearRgb()
+r2, g2, b2 := green.LinearRgb()
+mix := colorful.LinearRgb((r1+r2)/2, (g1+g2)/2, (b1+b2)/2)
+
+fmt.Println(mix.Hex())                            // #bcbc00
+fmt.Println(red.BlendLinearRgb(green, 0.5).Hex()) // #bcbc00, the same in one step
+fmt.Println(red.BlendRgb(green, 0.5).Hex())       // #808000, which is too dark
 ```
 
-TODO: describe some more.
+For blends that should look even to the eye, such as gradients, use `BlendOkLab` instead.
+
+`FastLinearRgb` exists in both directions too. It is roughly 5x faster and off by at
+most 0.04/255, but only works for values in [0..1]. See
+[the FAQ](#q-in-a-tight-loop-conversion-to-labluvhcl-are-slooooow) for details.
 
 ### Want to use some other reference point?
 
@@ -474,6 +509,7 @@ They look like this:
 A: You're likely trying to generate and display colors that can't be represented by RGB,
 and thus monitors. When you're trying to convert, say, `Hcl(190.0, 1.0, 1.0).RGB255()`,
 you're asking for RGB values of `(-209.244  300.678  286.185)`, which clearly don't exist.
+(If you just want colors that exist in sRGB, use `Okhsl` or `Okhsv`.)
 `RGB255`, `Hex` and `RGBA` clamp these to the nearest valid values, which gives a very
 different color than the one you asked for. Older versions wrapped around instead,
 which looked like a completely broken gradient. Either use values of colors which

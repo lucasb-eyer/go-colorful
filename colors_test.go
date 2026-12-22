@@ -957,6 +957,31 @@ func TestHueWrapsAround(t *testing.T) {
 	}
 }
 
+// The expected values are the ΔEOKr2 formula of CSS Color 4 (17 December 2026
+// draft), https://drafts.csswg.org/css-color-4/#color-difference-OK2r, with its
+// sRGB and OkLab matrices, evaluated with 50 digits.
+func TestDistanceOkLab(t *testing.T) {
+	for _, tt := range []struct {
+		hex1, hex2 string
+		want       float64
+	}{
+		{"#000000", "#ffffff", 1.0000000000000002},
+		{"#ff0000", "#00ff00", 0.96423249945583511},
+		{"#0000ff", "#ffff00", 1.1841612203346528},
+		{"#808080", "#7f8080", 0.0026001504794305455},
+		{"#960a96", "#350a96", 0.3500363185778293},
+		{"#0a9632", "#64960a", 0.10606048465416185},
+	} {
+		c1, _ := Hex(tt.hex1)
+		c2, _ := Hex(tt.hex2)
+		for _, got := range []float64{c1.DistanceOkLab(c2), c2.DistanceOkLab(c1)} {
+			if !near(got, tt.want, exactDelta) {
+				t.Errorf("Distance between %v and %v == %v, want %v", tt.hex1, tt.hex2, got, tt.want)
+			}
+		}
+	}
+}
+
 // Colors that only differ by rounding error must have a distance near zero,
 // not NaN.
 func TestDistanceOfNearlyIdenticalColors(t *testing.T) {
@@ -967,6 +992,7 @@ func TestDistanceOfNearlyIdenticalColors(t *testing.T) {
 		{"DistanceLab", Color.DistanceLab},
 		{"DistanceCIE94", Color.DistanceCIE94},
 		{"DistanceCIEDE2000", Color.DistanceCIEDE2000},
+		{"DistanceOkLab", Color.DistanceOkLab},
 	}
 	for _, c := range roundTripColors() {
 		for _, c2 := range []Color{Lab(c.Lab()), Hcl(c.Hcl())} {

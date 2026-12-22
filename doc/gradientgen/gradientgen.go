@@ -17,7 +17,7 @@ type GradientTable []struct {
 	Pos float64
 }
 
-// This is the meat of the gradient computation. It returns a HCL-blend between
+// This is the meat of the gradient computation. It returns an Oklab blend between
 // the two colors around `t`.
 // Note: It relies heavily on the fact that the gradient keypoints are sorted.
 func (gt GradientTable) GetInterpolatedColorFor(t float64) colorful.Color {
@@ -27,7 +27,7 @@ func (gt GradientTable) GetInterpolatedColorFor(t float64) colorful.Color {
 		if c1.Pos <= t && t <= c2.Pos {
 			// We are in between c1 and c2. Go blend them!
 			t := (t - c1.Pos) / (c2.Pos - c1.Pos)
-			return c1.Col.BlendHcl(c2.Col, t).Clamped()
+			return c1.Col.BlendOkLab(c2.Col, t).Clamped()
 		}
 	}
 

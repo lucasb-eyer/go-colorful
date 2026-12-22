@@ -15,4 +15,5 @@ func main() {
 	fmt.Printf("DistanceCIE76:     c1: %v\tand c2: %v\n", c1a.DistanceCIE76(c1b), c2a.DistanceCIE76(c2b))
 	fmt.Printf("DistanceCIE94:     c1: %v\tand c2: %v\n", c1a.DistanceCIE94(c1b), c2a.DistanceCIE94(c2b))
 	fmt.Printf("DistanceCIEDE2000: c1: %v\tand c2: %v\n", c1a.DistanceCIEDE2000(c1b), c2a.DistanceCIEDE2000(c2b))
+	fmt.Printf("DistanceOkLab:     c1: %v\tand c2: %v\n", c1a.DistanceOkLab(c1b), c2a.DistanceOkLab(c2b))
 }

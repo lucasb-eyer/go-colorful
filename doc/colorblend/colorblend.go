@@ -31,7 +31,7 @@ func main() {
 func blend(c1, c2 colorful.Color, filename string) error {
 	blocks := 10
 	blockw := 40
-	img := image.NewRGBA(image.Rect(0, 0, blocks*blockw, 200))
+	img := image.NewRGBA(image.Rect(0, 0, blocks*blockw, 7*40))
 
 	for i := 0; i < blocks; i++ {
 		t := float64(i) / float64(blocks-1)
@@ -41,6 +41,8 @@ func blend(c1, c2 colorful.Color, filename string) error {
 			c1.BlendRgb(c2, t),
 			c1.BlendLab(c2, t),
 			c1.BlendHcl(c2, t),
+			c1.BlendOkLab(c2, t),
+			c1.BlendOkLch(c2, t),
 		} {
 			block := image.Rect(i*blockw, row*40, (i+1)*blockw, (row+1)*40)
 			draw.Draw(img, block, &image.Uniform{c}, image.Point{}, draw.Src)

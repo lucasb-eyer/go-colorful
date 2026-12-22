@@ -1192,6 +1192,26 @@ func (c1 Color) BlendOkLab(c2 Color, t float64) Color {
 		b1+t*(b2-b1))
 }
 
+// DistanceOkLab calculates the distance between two colors in OkLab. It agrees
+// better with DistanceCIEDE2000 than DistanceLab does, and it is faster than
+// DistanceCIEDE2000, which is still the most accurate.
+//
+// This is not the plain Euclidean distance between OkLab values. It is the
+// ΔEOKr2 formula of CSS Color Level 4, which doubles a and b, because OkLab
+// under-estimates differences in colorfulness, and which adjusts the lightness
+// with the "toe" by Björn Ottosson, the author of OkLab.
+//
+// Sources:
+//
+//	https://drafts.csswg.org/css-color-4/#color-difference-OK2r
+//	https://bottosson.github.io/posts/colorpicker/#intermission---a-new-lightness-estimate-for-oklab
+//	https://github.com/w3c/csswg-drafts/issues/6642#issuecomment-945714988
+func (c1 Color) DistanceOkLab(c2 Color) float64 {
+	l1, a1, b1 := c1.OkLab()
+	l2, a2, b2 := c2.OkLab()
+	return math.Sqrt(sq(toe(l1)-toe(l2)) + sq(2*(a1-a2)) + sq(2*(b1-b2)))
+}
+
 /// OkLch ///
 ///////////
 

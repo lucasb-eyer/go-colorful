@@ -9,6 +9,7 @@ but only releases after v1.0.3 properly adhere to it.
 ## [Unreleased]
 ### Added
 - Constructors and decomposers for the `Okhsl` and `Okhsv` color spaces (#56)
+- `DistanceOkLab`, using the ΔEOKr2 formula of CSS Color 4
 ### Changed
 - `BlendHcl` and `BlendOkLch` no longer clamp their result, matching the other blend functions. Use `IsValid` and `Clamped` to handle colors outside the sRGB gamut.
 - Only the two most recent major Go releases are supported.
