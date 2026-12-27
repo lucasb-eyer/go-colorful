@@ -306,10 +306,15 @@ func Okhsl(h, s, l float64) Color {
 	} else if l <= 0 {
 		return Color{0, 0, 0}
 	}
+	L := toeInv(l)
+	// Lightness just below 1 can round up to 1 after conversion. At
+	// that point the gamut has zero chroma and the formulas divide by 0.
+	if L >= 1 {
+		return Color{1, 1, 1}
+	}
 
 	a_ := math.Cos(h * math.Pi / 180)
 	b_ := math.Sin(h * math.Pi / 180)
-	L := toeInv(l)
 	c0, cmid, cmax := getCs(L, a_, b_)
 
 	const mid = 0.8

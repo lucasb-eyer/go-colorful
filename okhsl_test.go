@@ -175,6 +175,16 @@ func TestOkhslExtremeLightness(t *testing.T) {
 	}
 }
 
+func TestOkhslLightnessJustBelowWhite(t *testing.T) {
+	lightness := math.Nextafter(1, 0)
+	for _, saturation := range []float64{0, 0.5, 1} {
+		got := Okhsl(120, saturation, lightness)
+		if !near(got.R, 1, exactDelta) || !near(got.G, 1, exactDelta) || !near(got.B, 1, exactDelta) {
+			t.Errorf("Okhsl(120, %v, %v) = %v, want near-white RGB", saturation, lightness, got)
+		}
+	}
+}
+
 // Every sRGB color round trips, and has saturation, lightness and value in
 // [0..1].
 func TestOkhslRoundTripAndRange(t *testing.T) {
