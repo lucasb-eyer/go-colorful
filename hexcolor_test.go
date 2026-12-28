@@ -46,3 +46,43 @@ func TestHexColorString(t *testing.T) {
 		}
 	}
 }
+
+func TestHexColorUnmarshalJSONNull(t *testing.T) {
+	// A JSON null leaves a non-pointer field alone in encoding/json, so a
+	// struct with a HexColor field must decode {"color":null} instead of
+	// failing on the empty string a null unmarshals into.
+	obj := CompositeType{Name: "John", Color: HexColor{R: 1, G: 0, B: 1}}
+	if err := json.Unmarshal([]byte(`{"name":"Jane","color":null}`), &obj); err != nil {
+		t.Fatalf("json.Unmarshal with null color: %v", err)
+	}
+	if obj.Name != "Jane" {
+		t.Errorf("name = %q, want Jane", obj.Name)
+	}
+	if want := (HexColor{R: 1, G: 0, B: 1}); obj.Color != want {
+		t.Errorf("color = %v, want unchanged %v", obj.Color, want)
+	}
+}
+
+func TestHexColorUnmarshalYAMLNull(t *testing.T) {
+	hc := HexColor{R: 1, G: 0, B: 1}
+	// A YAML null unmarshals into a nil *string.
+	null := func(v interface{}) error {
+		*v.(**string) = nil
+		return nil
+	}
+	if err := hc.UnmarshalYAML(null); err != nil {
+		t.Fatalf("UnmarshalYAML(null): %v", err)
+	}
+	if want := (HexColor{R: 1, G: 0, B: 1}); hc != want {
+		t.Errorf("color = %v, want unchanged %v", hc, want)
+	}
+	// An empty string is still not a hex color.
+	empty := func(v interface{}) error {
+		s := ""
+		*v.(**string) = &s
+		return nil
+	}
+	if err := hc.UnmarshalYAML(empty); err == nil {
+		t.Error("UnmarshalYAML(\"\"): expected an error, got nil")
+	}
+}

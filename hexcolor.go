@@ -15,6 +15,13 @@ func (hc HexColor) String() string {
 }
 
 func (hc *HexColor) UnmarshalJSON(data []byte) error {
+	// encoding/json passes a null through to Unmarshaler implementations
+	// instead of skipping the field, and a null unmarshals into an empty
+	// string. Leave the color unchanged, as a null does for other
+	// non-pointer fields.
+	if string(data) == "null" {
+		return nil
+	}
 	var hexCode string
 	if err := json.Unmarshal(data, &hexCode); err != nil {
 		return err
@@ -47,12 +54,17 @@ func (hc HexColor) MarshalYAML() (interface{}, error) {
 }
 
 func (hc *HexColor) UnmarshalYAML(unmarshal func(interface{}) error) error {
-	var hexCode string
+	// A pointer distinguishes a YAML null, which leaves the color
+	// unchanged, from an empty string, which is not a hex color.
+	var hexCode *string
 	if err := unmarshal(&hexCode); err != nil {
 		return err
 	}
+	if hexCode == nil {
+		return nil
+	}
 
-	var col, err = Hex(hexCode)
+	var col, err = Hex(*hexCode)
 	if err != nil {
 		return err
 	}
