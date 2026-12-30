@@ -195,6 +195,16 @@ func TestHexConversion(t *testing.T) {
 	}
 }
 
+func BenchmarkColorHex(b *testing.B) {
+	b.ReportAllocs()
+	c := Color{0.25, 0.5, 0.75}
+	for i := 0; i < b.N; i++ {
+		if c.Hex() != "#4080bf" {
+			b.Fatal("unexpected color")
+		}
+	}
+}
+
 func BenchmarkHex(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
