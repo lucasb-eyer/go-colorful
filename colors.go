@@ -2,6 +2,7 @@
 package colorful
 
 import (
+	"encoding/hex"
 	"fmt"
 	"image/color"
 	"math"
@@ -425,7 +426,9 @@ func Hsl(h, s, l float64) Color {
 // Components outside [0..1] are clamped first.
 func (col Color) Hex() string {
 	r, g, b := col.RGB255()
-	return fmt.Sprintf("#%02x%02x%02x", r, g, b)
+	buf := [7]byte{'#'}
+	hex.Encode(buf[1:], []byte{r, g, b})
+	return string(buf[:])
 }
 
 // Hex parses a "html" hex color-string, either in the 3 "#f0c" or 6 "#ff1034" digits form.
