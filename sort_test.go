@@ -1,6 +1,10 @@
 package colorful
 
-import "testing"
+import (
+	"math/rand"
+	"strconv"
+	"testing"
+)
 
 // TestSortSimple tests the sorting of a small set of colors.
 func TestSortSimple(t *testing.T) {
@@ -48,5 +52,56 @@ func TestSortIsDeterministic(t *testing.T) {
 				t.Fatalf("Call %v returned %v at index %v, want %v", i+2, c, j, want[j])
 			}
 		}
+	}
+}
+
+func TestSortedTrivial(t *testing.T) {
+	if got := Sorted(nil); got == nil || len(got) != 0 {
+		t.Fatalf("Sorted(nil) = %#v, want a non-nil empty slice", got)
+	}
+
+	red := Color{1, 0, 0}
+	in := []Color{red}
+	got := Sorted(in)
+	if len(got) != 1 || got[0] != red {
+		t.Fatalf("Sorted(%v) = %v, want [%v]", in, got, red)
+	}
+	got[0] = Color{}
+	if in[0] != red {
+		t.Fatal("Sorted returned a slice that shares storage with its input")
+	}
+}
+
+// The two reds are equally close to white. White connects to the first red,
+// and its index puts it before the second red in the traversal.
+func TestSortedTies(t *testing.T) {
+	red, white, black := Color{1, 0, 0}, Color{1, 1, 1}, Color{}
+	in := []Color{red, white, black, red}
+	want := []Color{black, red, white, red}
+	got := Sorted(in)
+	if len(got) != len(want) {
+		t.Fatalf("Sorted(%v) returned %d colors, want %d", in, len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("Sorted(%v) = %v, want %v", in, got, want)
+		}
+	}
+}
+
+func BenchmarkSorted(b *testing.B) {
+	for _, n := range []int{8, 64, 512} {
+		b.Run(strconv.Itoa(n), func(b *testing.B) {
+			rng := rand.New(rand.NewSource(1))
+			cs := make([]Color, n)
+			for i := range cs {
+				cs[i] = Color{rng.Float64(), rng.Float64(), rng.Float64()}
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				Sorted(cs)
+			}
+		})
 	}
 }
